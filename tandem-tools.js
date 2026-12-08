@@ -50,7 +50,7 @@
   const attempts = diagnosticAttempts();
   const priorCases = savedCases();
   const hasPortfolio = workspace.records.some(record => record.student === workspace.student);
-  const inLab = location.hash === '#lab';
+  const inLab = location.hash.split('/')[0] === '#lab';
   const inCase = location.hash.startsWith('#case/');
   const choices = [
    ...labJournal.results().map(result => `<label><input type="checkbox" name="lab" value="${esc(result.task)}" ${inLab?'checked':''}><span>${esc(labJournal.activityTitle(result.task))} · ${result.correct}/${result.total} · ${esc(formattedDate(result.date))}${result.answers.length?'':' · Бұрынғы жалпы ұпай'}</span></label>`),

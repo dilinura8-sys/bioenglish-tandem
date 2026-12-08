@@ -9,6 +9,8 @@ const labJournal = (() => {
     rate: {short: 'Деректер', title: 'Бақылауды әділ салыстыр'},
     'food-chain': {short: 'Қоректік тізбек', title: 'Қоректік тізбек құрастыр', legacy: 'Қоректік тізбек'},
     terms: {short: 'Ағылшынша терминдер', title: 'Терминді сәйкестендір'},
+    microscope: {short: 'Микроскоп', title: 'Виртуалды микроскоп'},
+    'cell-labels': {short: 'Жасуша', title: 'Өсімдік жасушасын белгіле'},
   };
   const activityIds = Object.keys(activities);
   const previousTasks = new Map(activityIds.filter(id => activities[id].legacy)
@@ -45,6 +47,8 @@ const labJournal = (() => {
   }
 
   function navigation() {
+    const requested = location.hash.split('/')[1];
+    if (Object.hasOwn(activities, requested)) active = requested;
     const done = new Set(results().map(result => result.task));
     return `<section class="panel lab-navigation" aria-label="Зертхана тапсырмалары">
       <div class="lab-navigation-header">

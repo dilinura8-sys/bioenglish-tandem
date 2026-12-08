@@ -98,6 +98,7 @@
   <section class="panel lab-activity lab-plus-card" data-lab-activity="photosynthesis">
    <h2>Жарық пен фотосинтез</h2>
    <p>Су өсімдігі үш түрлі жарық деңгейінде бақыланды делік. Бір минутта бөлінген көпіршіктерді салыстыр. Кестедегі сандар оқу үшін құрастырылған.</p>
+   <!-- photosynthesis investigation -->
    <form class="lab-plus-form" data-quiz="photosynthesis">
     <label>Жарық деңгейі<select id="photo-light" name="light">
      ${lightLevels.map(level => `<option value="${level.key}" ${level.key==='medium'?'selected':''}>${level.label}</option>`).join('')}
@@ -145,7 +146,7 @@
  const beforeRender = render;
  render = function() {
   beforeRender();
-  if (location.hash === '#lab') {
+  if (location.hash.split('/')[0] === '#lab') {
    drawChain();
    drawLight();
   }
