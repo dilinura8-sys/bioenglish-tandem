@@ -14,15 +14,197 @@ const oldHome=home;
 home=function(){return oldHome().replace(`<div class="hero-art">${art('plant',true)}</div>`,scienceStage()).replace('Жаңа білімге кішкентай қызығушылықтан бастайық.','Зертте, тәжірибе жаса, ғылыми ойыңды ағылшынша жеткіз.').replace('<section><div class="section-heading">',`<div class="discovery-strip"><a href="#lessons"><strong>${lessons.length} сабақ</strong><span>Үш модуль және қосымша оқу</span></a><a href="#lab"><strong>3 интерактив</strong><span>Генетика · бақылау · терминдер</span></a><a href="#cases"><strong>${cases.length} өмірлік кейс</strong><span>Дерекпен дәлелді шешім</span></a></div><a class="lab-invite" href="#lab"><span>ТӘЖІРИБЕГЕ ДАЙЫНСЫҢ БА?</span><h2>Ғалым сияқты ойлап көр</h2><p>Аллельдерді таңда. Бақылауды салыстыр. Терминдерді сәйкестендір.</p><b>Интерактивті зертханаға кіру</b></a><section><div class="section-heading">`);};
 const oldLesson=lesson;
 lesson=function(id){const l=lessons.find(x=>x.id===id);let h=oldLesson(id);if(l&&lessonTab==='read')h+=`<section class="panel extension"><span class="tag">ТЕРЕҢІРЕК ОЙЛАН</span><h2>Ғылыми пікіріңді құрастыр</h2><div class="extension-grid"><div><h3>Understand</h3><p>Мәтіннен екі негізгі терминді тап. Олардың байланысын қазақша немесе сызбамен түсіндір.</p></div><div><h3>Explain</h3><p lang="en">My main claim is … The evidence is … This suggests … However, …</p></div><div><h3>Apply</h3><p>Мәтіндегі модель өмірдегі жағдайды толық түсіндіре ала ма? Бір шектеу мен тексерілетін сұрақ ұсын.</p></div></div><details><summary>Екі мұғалімге арналған сабақ қадамы</summary><p>Биолог: ұғымды нақтылап, модельдің қолданылу шегін тексереді. Ағылшын тілі мұғалімі: екі термин және because/however арқылы жауап құруға көмектеседі. Оқушы ауызша, жазбаша немесе сызбамен жауап беріп, қысқа ағылшынша түсіндірме қосады.</p></details></section>`;return h;};
-function labPage(){return `${title('Ойна. Зертте. Дәлелде.','Нәтижені өзгертетін шарттарды өзің таңда. Барлық дерек — оқу моделі.')}<div class="lab-grid"><section class="panel"><span class="tag">ГЕНЕТИКА СИМУЛЯТОРЫ</span><h2>Аллельдерді біріктір</h2><p>Бір ген, екі аллель және толық доминанттылық бар қарапайым модель.</p><div class="parent-fields"><label>1-ата-ана<select id="parent-a"><option>AA</option><option selected>Aa</option><option>aa</option></select></label><label>2-ата-ана<select id="parent-b"><option>AA</option><option selected>Aa</option><option>aa</option></select></label></div><button class="btn" data-action="punnett">Торды құру</button><div id="punnett-result" aria-live="polite"></div><p class="note">Ұяшықтар ықтимал үйлесімдерді көрсетеді. Нақты төрт ұрпақ міндетті түрде осы қатынаста болмайды.</p></section><section class="panel"><span class="tag">ДЕРЕК ЗЕРТХАНАСЫ</span><h2>Бақылауды әділ салыстыр</h2><p>Бақылау ұзақтығын өзгертіп, сағаттық көрсеткішті салыстыр.</p><label class="field-label" for="hours">А аумағындағы бақылау: <output id="hours-label">2</output> сағат</label><input id="hours" type="range" min="1" max="6" value="2"><div class="rate-bars" id="rate-bars"></div><p class="note">А: 12 кездесу, B: 8 кездесу / 1 сағат. Уақытты өзгерту — математикалық оқу моделі; нақты жаңа бақылау дерегі емес.</p><p><strong>Ойлан:</strong> кездесу саны неге дара жануар санына тең болмауы мүмкін?</p></section><section class="panel match-panel"><span class="tag">ENGLISH × BIOLOGY</span><h2>Терминді сәйкестендір</h2><p>Ағылшынша сөз бен қазақша мағынаны кезекпен таңда. Таймер жоқ.</p><div id="match-game"></div><p id="match-status" role="status">Алдымен ағылшынша терминді таңда.</p><button class="btn secondary" data-action="match-reset">Қайта бастау</button></section><section class="panel resource-panel"><span class="tag">АШЫҚ ҒЫЛЫМ РЕСУРСТАРЫ</span><h2>Зерттеуді жалғастыр</h2><a href="https://www.neuroanatomy.ca/3D/limbicPG.html" target="_blank" rel="noopener noreferrer">Лимбиялық жүйе · 3D модель</a><a href="https://www.genome.gov/genetics-glossary" target="_blank" rel="noopener noreferrer">NHGRI · Генетикалық терминдер</a><a href="https://www.ninds.nih.gov/health-information/public-education/brain-basics" target="_blank" rel="noopener noreferrer">NINDS · Brain Basics</a><p class="note">Сілтемелер жаңа бетте ашылады. Сайттағы тапсырмалар — оқулық тақырыптарына сай авторлық оқу материалдары.</p></section></div>`;}
-let selectedTerm=null,matched=new Set();const pairs=[['gene','ген'],['memory','жад'],['neuron','нейрон'],['habitat','мекен ету ортасы']];
-function drawMatch(){const el=$('#match-game');if(!el)return;el.innerHTML=`<div class="match-columns"><div>${pairs.map((p,i)=>`<button class="match-btn ${selectedTerm===i?'selected':''}" data-action="match-en" data-index="${i}" ${matched.has(i)?'disabled':''}>${p[0]} ${matched.has(i)?'✓':''}</button>`).join('')}</div><div>${[2,0,3,1].map(i=>`<button class="match-btn" data-action="match-kk" data-index="${i}" ${matched.has(i)?'disabled':''}>${pairs[i][1]} ${matched.has(i)?'✓':''}</button>`).join('')}</div></div>`;}
-function drawRate(){const h=Number($('#hours')?.value||2),rate=12/h;if(!$('#rate-bars'))return;$('#hours-label').textContent=h;$('#rate-bars').innerHTML=`<div><span>A · ${rate.toLocaleString('kk-KZ',{maximumFractionDigits:1})}/сағ</span><i style="width:${rate/12*100}%"></i></div><div><span>B · 8/сағ</span><i style="width:${8/12*100}%"></i></div><strong>${rate>8?'А көрсеткіші жоғары':rate<8?'B көрсеткіші жоғары':'Көрсеткіштер тең'}</strong>`;}
-function drawPunnett(){if(!$('#parent-a'))return;const a=$('#parent-a').value,b=$('#parent-b').value;const combos=[...a].flatMap(x=>[...b].map(y=>[x,y].sort().join(''))),dom=combos.filter(x=>x.includes('A')).length;$('#punnett-result').innerHTML=`<table class="data-table punnett"><caption>${a} × ${b}: ықтимал генотиптер</caption><thead><tr><th scope="col">Аллель</th>${[...b].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${[...a].map((x,i)=>`<tr><th scope="row">${x}</th>${combos.slice(i*2,i*2+2).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Доминантты фенотип: <strong>${dom*25}%</strong>. Рецессивті фенотип: <strong>${(4-dom)*25}%</strong>.</p>`;}
+function labPage() {
+ const heading = title('Интерактивті зертхана', 'Тапсырманы таңда, деректі талда және жауабыңды тексер. Тексерілген жұмысты мұғалімге файлмен тапсыра аласың.');
+ return `${heading}${labJournal.navigation()}
+ <div class="lab-activities">
+  <section class="panel lab-activity" data-lab-activity="punnett">
+   <h2>Аллельдерді біріктір</h2>
+   <p>Екі ата-ананың генотипін таңда. Тордағы төрт ықтимал үйлесімді қара.</p>
+   <div class="parent-fields">
+    <label>1-ата-ана<select id="parent-a"><option>AA</option><option selected>Aa</option><option>aa</option></select></label>
+    <label>2-ата-ана<select id="parent-b"><option>AA</option><option selected>Aa</option><option>aa</option></select></label>
+   </div>
+   <div id="punnett-result" aria-live="polite"></div>
+   <p class="note">Бұл модельде A аллелі толық доминантты. Тор ұрпақтың ықтимал генотиптерін көрсетеді.</p>
+   <form class="lab-plus-form" id="punnett-check">
+    <label>Рецессивті белгі қандай ықтималдықпен көрінеді?
+     <select name="chance" required>
+      <option value="">Жауапты таңда</option>
+      ${[0,25,50,75,100].map(chance=>`<option value="${chance}">${chance}%</option>`).join('')}
+     </select>
+    </label>
+    <button class="btn" type="submit">Ықтималдықты тексеру</button>
+   </form>
+   <div id="punnett-feedback" aria-live="polite"></div>
+  </section>
+  <section class="panel lab-activity" data-lab-activity="rate">
+   <h2>Бақылауды әділ салыстыр</h2>
+   <p>А аумағында 12 кездесу тіркелді. B аумағында 1 сағатта 8 кездесу болды. А аумағындағы бақылау уақытын өзгертіп, бір сағатқа шаққандағы деректі салыстыр.</p>
+   <label class="field-label" for="hours">А аумағындағы бақылау · <output id="hours-label" for="hours">2</output> сағат</label>
+   <input id="hours" type="range" min="1" max="6" step="0.5" value="2">
+   <div class="rate-bars" id="rate-bars"></div>
+   <form class="lab-plus-form" id="rate-check">
+    <label>Бір сағатқа шаққандағы көрсеткішті салыстыр
+     <select name="comparison" required>
+      <option value="">Жауапты таңда</option>
+      <option value="a">А көрсеткіші жоғары</option>
+      <option value="b">B көрсеткіші жоғары</option>
+      <option value="same">Көрсеткіштер тең</option>
+     </select>
+    </label>
+    <button class="btn" type="submit">Салыстыруды тексеру</button>
+   </form>
+   <div id="rate-feedback" aria-live="polite"></div>
+   <p class="note">Уақытты өзгерту — математикалық оқу моделі. Бір жануар бірнеше рет тіркелуі мүмкін.</p>
+  </section>
+  <section class="panel lab-activity match-panel" data-lab-activity="terms">
+   <h2>Терминді сәйкестендір</h2>
+   <p>Алдымен ағылшынша сөзді, кейін оның қазақша мағынасын таңда. Төрт жұпты құрастыр.</p>
+   <div id="match-game"></div>
+   <p id="match-status" role="status">Алдымен ағылшынша терминді таңда.</p>
+   <button class="btn secondary" type="button" data-action="match-reset">Қайта бастау</button>
+  </section>
+  <!-- supplementary lab activities -->
+ </div>
+ <details class="panel resource-panel lab-resources">
+  <summary>3D модель және ғылыми ресурстар</summary>
+  <a href="https://www.neuroanatomy.ca/3D/limbicPG.html" target="_blank" rel="noopener noreferrer">Лимбиялық жүйе · 3D модель</a>
+  <a href="https://www.genome.gov/genetics-glossary" target="_blank" rel="noopener noreferrer">NHGRI · Генетикалық терминдер</a>
+  <a href="https://www.ninds.nih.gov/health-information/public-education/brain-basics" target="_blank" rel="noopener noreferrer">NINDS · Brain Basics</a>
+ </details>`;
+}
+
+let selectedTerm = null;
+const matched = new Set();
+const pairs = [['gene','ген'],['memory','жад'],['neuron','нейрон'],['habitat','мекен ету ортасы']];
+
+function drawMatch(focusSelector) {
+ const el = $('#match-game');
+ if (!el) return;
+ el.innerHTML = `<div class="match-columns"><div>${pairs.map(([term], index) => `<button type="button" class="match-btn ${selectedTerm===index?'selected':''}" data-action="match-en" data-index="${index}" aria-pressed="${selectedTerm===index}" ${matched.has(index)?'disabled':''}>${term} ${matched.has(index)?'✓':''}</button>`).join('')}</div><div>${[2,0,3,1].map(index => `<button type="button" class="match-btn" data-action="match-kk" data-index="${index}" ${matched.has(index)?'disabled':''}>${pairs[index][1]} ${matched.has(index)?'✓':''}</button>`).join('')}</div></div>`;
+ if (focusSelector) el.querySelector(focusSelector)?.focus();
+}
+
+const formatLabNumber = value => value.toLocaleString('kk-KZ', {maximumFractionDigits: 1});
+
+function drawRate() {
+ const chart = $('#rate-bars');
+ if (!chart) return;
+ const hours = Number($('#hours').value);
+ const rate = 12 / hours;
+ $('#hours-label').textContent = formatLabNumber(hours);
+ chart.innerHTML = `<div><span>A · ${formatLabNumber(rate)}/сағ</span><i style="width:${rate/12*100}%"></i></div><div><span>B · 8/сағ</span><i style="width:${8/12*100}%"></i></div>`;
+}
+
+function punnettModel(first, second) {
+ const cells = [...first].flatMap(a => [...second].map(b => [a, b].sort().join('')));
+ const recessive = cells.filter(cell => cell === 'aa').length;
+ return {cells, recessive, probability: recessive * 25};
+}
+
+function drawPunnett() {
+ const table = $('#punnett-result');
+ if (!table) return;
+ const first = $('#parent-a').value;
+ const second = $('#parent-b').value;
+ const {cells} = punnettModel(first, second);
+ table.innerHTML = `<table class="data-table punnett"><caption>${first} × ${second} · Ықтимал генотиптер</caption><thead><tr><th scope="col">Аллель</th>${[...second].map(allele => `<th scope="col">${allele}</th>`).join('')}</tr></thead><tbody>${[...first].map((allele, index) => `<tr><th scope="row">${allele}</th>${cells.slice(index*2,index*2+2).map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function checkComparison(hours) {
+ const rate = 12 / hours;
+ return rate === 8 ? 'same' : rate > 8 ? 'a' : 'b';
+}
+
+document.addEventListener('submit', event => {
+ const form = event.target;
+ if (form.id === 'punnett-check') {
+  event.preventDefault();
+  const first = $('#parent-a').value;
+  const second = $('#parent-b').value;
+  const {recessive, probability} = punnettModel(first, second);
+  const answer = labJournal.selection(form, 'chance', 'Рецессивті белгінің ықтималдығы', String(probability));
+  $('#punnett-feedback').innerHTML = `<div class="feedback"><strong>${answer.correct?'Дұрыс есептедің!':'Торды қайта қарап көр'}</strong><p>${recessive}/4 · ${probability}%</p><p>Рецессивті белгі aa генотипінде көрінеді. Ықтималдықты табу үшін aa ұяшықтарын санаймыз.</p></div>`;
+  labJournal.record('punnett', Number(answer.correct), 1, [
+   {question:'Ата-ананың генотиптері',selected:first+' × '+second,correct:null},
+   answer,
+  ]);
+ }
+ if (form.id === 'rate-check') {
+  event.preventDefault();
+  const hours = Number($('#hours').value);
+  const answer = labJournal.selection(form, 'comparison', 'Сағаттық көрсеткіштерді салыстыру', checkComparison(hours));
+  const rate = 12 / hours;
+  const relation = Math.round(rate * 10) / 10 === rate ? '=' : '≈';
+  $('#rate-feedback').innerHTML = `<div class="feedback"><strong>${answer.correct?'Дұрыс салыстырдың!':'Кездесу санын уақытқа бөліп көр'}</strong><p>A · 12 ÷ ${formatLabNumber(hours)} ${relation} ${formatLabNumber(rate)}/сағ. B · 8 ÷ 1 = 8/сағ.</p><p>Әділ салыстыру үшін екі нәтижені бір сағатқа шақтап есептейміз.</p></div>`;
+  labJournal.record('rate', Number(answer.correct), 1, [
+   {question:'А аумағындағы бақылау ұзақтығы',selected:formatLabNumber(hours)+' сағат',correct:null},
+   answer,
+  ]);
+ }
+});
+
+document.addEventListener('change', event => {
+ if (event.target.id === 'parent-a' || event.target.id === 'parent-b') {
+  drawPunnett();
+  $('#punnett-check').reset();
+  $('#punnett-feedback').innerHTML = '';
+ }
+});
+
+document.addEventListener('input', event => {
+ if (event.target.id === 'hours') {
+  drawRate();
+  $('#rate-check').reset();
+  $('#rate-feedback').innerHTML = '';
+ }
+});
+
 const baseRender=render;
-render=function(){baseRender();if(location.hash==='#lab'){$('#main').innerHTML=labPage();$('#breadcrumb').textContent='Оқу кеңістігі / Интерактивті зертхана';document.title='Интерактивті зертхана · BioEnglish Tandem';drawPunnett();drawRate();drawMatch();}document.querySelectorAll('.stat strong').forEach(el=>{if(el.textContent.endsWith('/3'))el.textContent=state.completed.length+'/'+lessons.length;if(el.textContent.endsWith('/2'))el.textContent=Object.keys(state.responses).length+'/'+cases.length;});};
+render=function(){baseRender();if(location.hash==='#lab'){$('#main').innerHTML=labPage();$('#breadcrumb').textContent='Оқу кеңістігі / Интерактивті зертхана';document.title='Интерактивті зертхана · BioEnglish Tandem';drawPunnett();drawRate();drawMatch();labJournal.refresh();}document.querySelectorAll('.stat strong').forEach(el=>{if(el.textContent.endsWith('/3'))el.textContent=state.completed.length+'/'+lessons.length;if(el.textContent.endsWith('/2'))el.textContent=Object.keys(state.responses).length+'/'+cases.length;});};
 const motionButton=document.createElement('button');motionButton.className='icon-btn motion-toggle';motionButton.dataset.action='motion';motionButton.setAttribute('aria-label','Анимацияны өшіру немесе қосу');document.querySelector('.top-actions').prepend(motionButton);
 function applyMotion(){const system=window.matchMedia('(prefers-reduced-motion: reduce)').matches;const paused=state.motionPaused??system;document.body.classList.toggle('motion-paused',paused);motionButton.innerHTML=paused?'<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m6 3 10 7-10 7z" fill="currentColor"/></svg>':'<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 3h3v14H5zm7 0h3v14h-3z" fill="currentColor"/></svg>';motionButton.setAttribute('aria-pressed',String(paused));motionButton.title=paused?'Анимацияны қосу':'Анимацияны тоқтату';}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;if(a==='motion'){state.motionPaused=!document.body.classList.contains('motion-paused');applyMotion();save();}if(a==='punnett')drawPunnett();if(a==='match-en'){selectedTerm=Number(b.dataset.index);drawMatch();$('#match-status').textContent='Енді қазақша мағынасын таңда.';}if(a==='match-kk'){const i=Number(b.dataset.index);if(selectedTerm===null){$('#match-status').textContent='Алдымен ағылшынша сөзді таңда.';return;}const ok=i===selectedTerm;if(ok)matched.add(i);$('#match-status').textContent=ok?(matched.size===4?'Төрт жұп та дұрыс! Терминдерді сөйлемде қолданып көр.':'Дұрыс! Келесі жұпты таңда.'):'Қайта ойланып көр. Сөздіктен қолдау алуға болады.';selectedTerm=null;drawMatch();}if(a==='match-reset'){matched.clear();selectedTerm=null;drawMatch();$('#match-status').textContent='Алдымен ағылшынша терминді таңда.';}});
-document.addEventListener('input',e=>{if(e.target.id==='hours')drawRate();});
+document.addEventListener('click', event => {
+ const button = event.target.closest('[data-action]');
+ if (!button) return;
+ const action = button.dataset.action;
+ if (action === 'motion') {
+  state.motionPaused = !document.body.classList.contains('motion-paused');
+  applyMotion();
+  save();
+ }
+ if (action === 'match-en') {
+  selectedTerm = Number(button.dataset.index);
+  drawMatch('[data-action="match-kk"]:not(:disabled)');
+  $('#match-status').textContent = 'Енді қазақша мағынасын таңда.';
+ }
+ if (action === 'match-kk') {
+  if (selectedTerm === null) {
+   $('#match-status').textContent = 'Алдымен ағылшынша сөзді таңда.';
+   $('#match-game').querySelector('[data-action="match-en"]:not(:disabled)')?.focus();
+   return;
+  }
+  const correct = Number(button.dataset.index) === selectedTerm;
+  if (correct) matched.add(selectedTerm);
+  selectedTerm = null;
+  drawMatch('[data-action="match-en"]:not(:disabled)');
+  const complete = matched.size === pairs.length;
+  $('#match-status').textContent = complete
+   ? 'Төрт жұп та дұрыс! Терминдерді сөйлемде қолданып көр.'
+   : correct ? 'Дұрыс! Келесі жұпты таңда.' : 'Қайта ойланып көр. Сөздіктен қолдау алуға болады.';
+  if (complete) {
+   labJournal.record('terms', pairs.length, pairs.length, pairs.map(([term, meaning]) => ({
+    question: term, selected: meaning, correct: true,
+   })));
+   document.querySelector('[data-action="match-reset"]')?.focus();
+  }
+ }
+ if (action === 'match-reset') {
+  matched.clear();
+  selectedTerm = null;
+  drawMatch('[data-action="match-en"]');
+  $('#match-status').textContent = 'Алдымен ағылшынша терминді таңда.';
+ }
+});
 applyMotion();render();

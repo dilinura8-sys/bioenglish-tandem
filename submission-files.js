@@ -30,6 +30,22 @@ const submissionFiles = (() => {
         || typeof entry.text !== 'string' || !entry.text.trim()) return null;
       return {...base, task: entry.task, text: entry.text};
     }
+    if (entry.kind === 'lab') {
+      if (typeof entry.task !== 'string' || !/^[a-z0-9-]{1,48}$/.test(entry.task)
+        || !Number.isInteger(entry.total) || entry.total < 1 || entry.total > 12
+        || !Number.isInteger(entry.correct) || entry.correct < 0 || entry.correct > entry.total
+        || !Array.isArray(entry.answers) || entry.answers.length > 16
+        || !entry.answers.every(item => item && typeof item.question === 'string'
+          && item.question.length > 0 && item.question.length <= 1000
+          && typeof item.selected === 'string' && item.selected.length > 0
+          && item.selected.length <= 1000
+          && (item.correct === null || typeof item.correct === 'boolean'))) return null;
+      const answers = entry.answers.map(({question, selected, correct}) => ({question, selected, correct}));
+      const scored = answers.filter(answer => answer.correct !== null);
+      if (answers.length && (scored.length !== entry.total
+        || scored.filter(answer => answer.correct).length !== entry.correct)) return null;
+      return {...base, task: entry.task, correct: entry.correct, total: entry.total, answers};
+    }
     if (entry.kind !== 'diagnostic' || !isScore(entry.science) || !isScore(entry.english)) {
       return null;
     }

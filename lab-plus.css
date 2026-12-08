@@ -1,1 +1,202 @@
-.lab-plus-section{margin-top:40px}.lab-plus-card{min-width:0}.neuron-map{width:100%;height:auto;background:linear-gradient(135deg,#edf5ec,#f6f8f5);border-radius:14px;margin:10px 0 16px}.lab-plus-form{display:grid;gap:15px}.lab-plus-form>label{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center;font-weight:650}.memory-design-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.memory-design-grid label{display:grid;gap:9px;font-weight:550;font-size:.95rem}.memory-design{grid-column:1/-1}.organism-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.organism-buttons button{border:1px solid #b8d0c2;background:#f5faf4;border-radius:12px;padding:15px;display:grid;justify-items:center;gap:4px;min-height:110px}.organism-buttons button>span{font-size:2rem}.organism-buttons button>strong{font-size:.95rem}.organism-buttons button>small{font-size:.8rem;color:#5b7566}.organism-buttons button:disabled{opacity:.62;border-color:#317452;background:#e0efdf}.food-chain-sequence{display:flex;flex-wrap:wrap;gap:9px;list-style-position:inside;padding:0;margin:16px 0;min-height:45px}.food-chain-sequence li{padding:9px 13px;border-radius:8px;background:#eaf2e4;font-size:.9rem}.food-chain-sequence .empty-chain{list-style:none;background:#f1f5f1;color:#5e7365}.lab-plus-feedback:empty{display:none}.lab-plus-feedback{margin-top:22px}.lab-plus-feedback li{margin:10px 0}.lab-plus-card .help-buttons{margin-top:10px}.contrast .neuron-map{background:#15291e}.contrast .organism-buttons button,.contrast .food-chain-sequence li{background:#111;color:#fff;border-color:#fff}.contrast .organism-buttons small{color:#d1ecd5}@media(max-width:650px){.memory-design-grid{grid-template-columns:1fr}.memory-design{grid-column:auto}.lab-plus-form .help-buttons .btn{width:100%}.organism-buttons button{padding:12px}.lab-plus-section{margin-top:28px}}
+.lab-navigation {
+  margin-bottom: 20px;
+  border-top: 3px solid #528e76;
+}
+.lab-navigation-header,
+.lab-topic-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.lab-navigation-header {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.lab-progress {
+  margin: 0;
+}
+.lab-progress strong {
+  color: #216b55;
+  font-variant-numeric: tabular-nums;
+}
+.lab-topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #b9cdc6;
+  border-radius: 9px;
+  background: #f6faf8;
+  color: #193e36;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.lab-topic[aria-pressed="true"] {
+  color: #fff;
+  background: #215f4d;
+  border-color: #215f4d;
+}
+.lab-topic:focus-visible {
+  outline: 3px solid #b98230;
+  outline-offset: 2px;
+}
+.lab-activity {
+  min-width: 0;
+}
+.lab-activity[hidden],
+.lab-done[hidden],
+.food-chain-sequence[hidden] {
+  display: none;
+}
+.lab-activity h2,
+#student-submission {
+  scroll-margin-top: 100px;
+}
+.lab-resources {
+  margin-top: 20px;
+}
+.lab-resources summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.neuron-map {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  background: #edf5ec;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.lab-plus-form {
+  display: grid;
+  gap: 15px;
+  margin-top: 16px;
+}
+.lab-choice-grid,
+.memory-design-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.lab-choice-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lab-plus-form label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.lab-plus-form .btn {
+  justify-self: start;
+}
+.lab-plus-form select {
+  width: 100%;
+}
+.organism-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.organism-buttons button {
+  border: 1px solid #b8d0c2;
+  background: #f5faf4;
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.organism-buttons button > span {
+  font-size: 2rem;
+}
+.organism-buttons button > small {
+  color: #42624f;
+}
+.organism-buttons button[aria-pressed="true"] {
+  border-color: #317452;
+  background: #e0efdf;
+}
+.food-chain-sequence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  list-style-position: inside;
+  padding: 0;
+  margin: 14px 0;
+}
+.food-chain-sequence li {
+  padding: 9px 13px;
+  border-radius: 8px;
+  background: #eaf2e4;
+}
+.photo-output {
+  justify-self: start;
+  padding: 8px 13px;
+  border-radius: 8px;
+  color: #194e3d;
+  background: #e5f2e8;
+}
+.photo-data tr[data-current] > * {
+  background: #e7f4eb;
+  font-weight: 750;
+}
+.rate-bars {
+  margin-block: 16px;
+}
+.lab-plus-feedback:empty {
+  display: none;
+}
+.lab-plus-feedback {
+  margin-top: 16px;
+}
+.lab-plus-feedback li {
+  margin: 8px 0;
+}
+.contrast .lab-progress strong {
+  color: #bde6ce;
+}
+.contrast .lab-topic,
+.contrast .organism-buttons button,
+.contrast .food-chain-sequence li,
+.contrast .photo-output {
+  background: #13251e;
+  color: #fff;
+  border-color: #fff;
+}
+.contrast .lab-topic[aria-pressed="true"],
+.contrast .organism-buttons button[aria-pressed="true"],
+.contrast .photo-data tr[data-current] > * {
+  background: #235a42;
+  color: #fff;
+}
+.contrast .organism-buttons small {
+  color: #d1ecd5;
+}
+.contrast .neuron-map {
+  background: #eaf2ed;
+}
+@media (max-width: 650px) {
+  .memory-design-grid {
+    grid-template-columns: 1fr;
+  }
+  .organism-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lab-topic {
+    flex: 1 0 auto;
+    padding: 9px 10px;
+  }
+  .lab-plus-form .help-buttons .btn {
+    width: 100%;
+  }
+}
+@media print {
+  .lab-navigation,
+  .lab-plus-form button {
+    display: none;
+  }
+}

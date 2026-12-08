@@ -34,26 +34,28 @@
  const caseTitle = id => task('case/' + id)?.title || id;
  const meetsFilter = record => !filterCode || record.student === filterCode;
 
- function studentSubmissionPanel() {
+ function studentSubmissionPanel(studentCode=workspace.student) {
   const attempts = diagnosticAttempts();
   const priorCases = savedCases();
   const hasPortfolio = workspace.records.some(record => record.student === workspace.student);
+  const inLab = location.hash === '#lab';
   const choices = [
-   ...attempts.map((attempt,index) => `<label><input type="checkbox" name="diagnostic" value="${index}" ${index===attempts.length-1?'checked':''}><span>Диагностика · ${esc(formattedDate(attempt.date))} · ${esc(attempt.result)}${attempt.answers?'':' · Бұрынғы жалпы ұпай'}</span></label>`).reverse(),
+   ...labJournal.results().map(result => `<label><input type="checkbox" name="lab" value="${esc(result.task)}" ${inLab?'checked':''}><span>${esc(labJournal.activityTitle(result.task))} · ${result.correct}/${result.total} · ${esc(formattedDate(result.date))}${result.answers.length?'':' · Бұрынғы жалпы ұпай'}</span></label>`),
+   ...attempts.map((attempt,index) => `<label><input type="checkbox" name="diagnostic" value="${index}" ${!inLab&&index===attempts.length-1?'checked':''}><span>Диагностика · ${esc(formattedDate(attempt.date))} · ${esc(attempt.result)}${attempt.answers?'':' · Бұрынғы жалпы ұпай'}</span></label>`).reverse(),
    ...priorCases.map(([id,value]) => `<label><input type="checkbox" name="case" value="${esc(id)}"><span>${esc(caseTitle(id))} · ${esc(formattedDate(value.date))}</span></label>`),
-   ...(workspace.records.length ? [`<label><input type="checkbox" name="portfolio" ${hasPortfolio?'checked':''}><span>Осы кодпен портфолиода сақталған жазбаша жұмыстар</span></label>`] : []),
+   ...(workspace.records.length ? [`<label><input type="checkbox" name="portfolio" ${!inLab&&hasPortfolio?'checked':''}><span>Осы кодпен портфолиода сақталған жазбаша жұмыстар</span></label>`] : []),
   ];
   return `<section class="panel classwork-panel" id="student-submission">
    <h2>Жұмысты мұғалімге тапсыру</h2>
    <p>Жұмысыңды файлға жүктеп, мұғалімге жібер. Файлға өз жұмысыңды ғана таңда.</p>
    ${choices.length ? `<form id="student-submission-form" class="classwork-form">
     <label for="submission-student">Мұғалім берген оқушы коды</label>
-    <input id="submission-student" name="student" required maxlength="12" autocomplete="off" placeholder="O01" value="${esc(workspace.student)}">
+    <input id="submission-student" name="student" required maxlength="12" autocomplete="off" placeholder="O01" value="${esc(studentCode)}">
     <fieldset class="support-checks"><legend>Файлға қосылатын жұмыстар</legend>${choices.join('')}</fieldset>
     <div class="help-buttons"><button class="btn" type="submit">Мұғалімге арналған файлды жүктеу</button></div>
     <p class="note">Жауапқа аты-жөніңді немесе басқа жеке мәліметті жазба.</p>
     <div id="student-submission-status" role="status"></div>
-   </form>` : '<p class="note">Алдымен диагностика нәтижесін көр немесе жазбаша жұмысты портфолиоға сақта.</p>'}
+   </form>` : inLab ? '<p class="note">Мұғалімге тапсыру үшін алдымен зертхана тапсырмасының жауабын тексер.</p>' : '<p class="note">Алдымен диагностика нәтижесін көр немесе жазбаша жұмысты портфолиоға сақта.</p>'}
   </section>`;
  }
 
@@ -80,9 +82,16 @@
   if (entry.kind === 'case') {
    return `<details class="classwork-entry"><summary>${byline} · ${esc(caseTitle(entry.task))}</summary><p data-user-text>${esc(entry.text)}</p></details>`;
   }
+  const choices = answers => `<ol>${answers.map(answer => `<li><p>${esc(answer.question)}</p><p><strong>Таңдалған жауап</strong> · ${esc(answer.selected)}${answer.correct===null?'':` · ${answer.correct?'Дұрыс':'Қате'}`}</p></li>`).join('')}</ol>`;
+  if (entry.kind === 'lab') {
+   const detail = entry.answers.length
+    ? choices(entry.answers)
+    : '<p class="note">Бұрынғы зертхана жұмысынан жалпы ұпай сақталған.</p>';
+   return `<details class="classwork-entry"><summary>${byline} · ${esc(labJournal.activityTitle(entry.task))}</summary><p>Зертхана нәтижесі · <strong>${entry.correct}/${entry.total}</strong></p>${detail}</details>`;
+  }
 
   const detail = entry.answers
-   ? `<ol>${entry.answers.map(answer => `<li><p>${esc(answer.question)}</p><p><strong>Таңдалған жауап</strong> · ${esc(answer.selected)} · ${answer.correct?'Дұрыс':'Қате'}</p></li>`).join('')}</ol>`
+   ? choices(entry.answers)
    : '<p class="note">Бұрынғы диагностикадан жалпы ұпай ғана сақталған.</p>';
   return `<details class="classwork-entry"><summary>${byline} · Диагностика</summary><p>Ғылыми түсіну · <b>${entry.science}/2</b> · Ағылшын тілін түсіну · <b>${entry.english}/2</b></p>${detail}</details>`;
  }
@@ -109,6 +118,11 @@
   const attempts = diagnosticAttempts();
   const records = data.has('portfolio') ? workspace.records.filter(record => record.student === student) : [];
   const submissions = data.getAll('diagnostic').map(index => submissionFiles.diagnosticEntry(attempts[Number(index)], student));
+  const labs = new Map(labJournal.results().map(result => [result.task, result]));
+  for (const task of data.getAll('lab')) {
+   const result = labs.get(task);
+   if (result) submissions.push(submissionFiles.normalize({...result, kind:'lab', student}));
+  }
   for (const id of data.getAll('case')) {
    const saved = Object.hasOwn(state.responses, id) ? state.responses[id] : null;
    if (saved) submissions.push(submissionFiles.normalize({
@@ -141,7 +155,7 @@
    $('#breadcrumb').textContent = 'Оқу кеңістігі / ' + name;
    document.title = name + ' · BioEnglish Tandem';
   }
-  if (route === 'diagnostic' || route === 'portfolio') {
+  if (route === 'diagnostic' || route === 'portfolio' || route === 'lab') {
    main.insertAdjacentHTML('beforeend', studentSubmissionPanel());
   }
   if (route === 'teacher') {
@@ -177,6 +191,19 @@
   if (event.target.id === 'student-submission-form') {
    event.preventDefault();
    downloadStudentWork(event.target);
+  }
+ });
+
+ document.addEventListener('bioenglish-lab-result', () => {
+  const panel = $('#student-submission');
+  if (!panel || location.hash !== '#lab') return;
+  const studentCode = panel.querySelector('[name="student"]')?.value;
+  const before = new Map([...panel.querySelectorAll('input[type="checkbox"]')]
+   .map(input => [input.name + ':' + input.value, input.checked]));
+  panel.outerHTML = studentSubmissionPanel(studentCode);
+  for (const input of document.querySelectorAll('#student-submission input[type="checkbox"]')) {
+   const key = input.name + ':' + input.value;
+   if (before.has(key)) input.checked = before.get(key);
   }
  });
  function validRecord(record){return record&&typeof record.id==='string'&&/^[A-Za-z0-9_-]{1,90}$/.test(record.id)&&typeof record.student==='string'&&/^[A-Za-z0-9_-]{1,12}$/.test(record.student)&&typeof record.task==='string'&&!!task(record.task)&&['baseline','final'].includes(record.stage)&&typeof record.date==='string'&&Number.isFinite(Date.parse(record.date))&&record.answer&&fields.every(([k])=>typeof record.answer[k]==='string'&&record.answer[k].length<=6000)&&record.support&&Object.hasOwn(levels,record.support.level)&&Array.isArray(record.support.supports)&&record.support.supports.every(k=>Object.hasOwn(supportNames,k))&&record.rubric&&dimensions.every(d=>Array.isArray(record.rubric[d.key])&&record.rubric[d.key].length===3&&record.rubric[d.key].every(v=>v===null||[0,1,2].includes(v)))&&record.comments&&['biology','english','joint'].every(k=>typeof record.comments[k]==='string'&&record.comments[k].length<=3000);}
