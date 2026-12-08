@@ -191,7 +191,7 @@
   if (form.dataset.quiz === 'memory') {
    submitQuiz(form, memoryQuestions, memoryAnswers, result => `<ul>${result.checks.map(item => `<li><strong>${item.correct?'✓':'Қайта қара'}</strong> · ${memoryExplanations[item.key]}</li>`).join('')}</ul>
     <p lang="en">We keep study time, materials and test delay the same. We compare the study methods.</p>
-    <a class="text-link" href="#case/recall">Жад туралы кейсте дәлел жаз</a>`);
+    `);
   }
   if (form.dataset.quiz === 'photosynthesis') {
    submitQuiz(form, photoQuestions, photoAnswers, () => `<p>Көрсеткіш әлсіз жарықтан орташа жарыққа өткенде 5-тен 12-ге өсті. Айырмасы — 7 көпіршік. Орташа жарықтан күшті жарыққа өткенде айырма 1 ғана.</p>

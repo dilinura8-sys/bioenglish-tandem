@@ -18,12 +18,24 @@
  const points=value=>value===null?'НД':value+'/6';
  function supportPanel(key){const p=preference(key);return `<section class="panel tandem-support"><span class="tag">САҒАН ЛАЙЫҚ ҚОЛДАУ</span><h2>Маған қолдау керек</h2><p>Қиындығыңды таңда. Қолдау сұрау бағаңды автоматты түрде төмендетпейді.</p><div class="support-options">${Object.entries(supportNames).map(([kind,label])=>`<button type="button" class="btn secondary" data-work="help" data-task="${esc(key)}" data-kind="${kind}" aria-controls="support-content-${key.replace('/','-')}">${label}</button>`).join('')}</div><div id="support-content-${key.replace('/','-')}" class="support-content" aria-live="polite"></div><h3>Тапсырманы орындау жолын таңда</h3><p class="note">Мақсат ортақ: дерекпен негізделген шешім ұсыну. Қолдау көлемін өзің өзгерте аласың.</p><div class="support-levels" role="group" aria-label="Қолдау нұсқасы">${Object.entries(levels).map(([level,label])=>`<button type="button" data-work="level" data-task="${esc(key)}" data-level="${level}" aria-pressed="${p.level===level}">${label}</button>`).join('')}</div><div class="level-guidance">${levelGuidance(key)}</div></section>`;}
  function levelGuidance(key){const pref=preference(key),item=task(key);if(pref.level==='independent')return '<p><strong>Дербес қадам:</strong> шартты оқып, шешіміңді дәлелмен түсіндір. Соңында бір шектеу мен ағылшынша қорытынды қос.</p>';if(pref.level==='vocabulary'){const terms=item?.terms||['evidence','compare','limitation','because'];return `<p><strong>Сөздік тірегі:</strong> сөздердің мағынасын қарап, жауабыңда кемінде екеуін қолдан.</p><div class="word-list">${words.filter(w=>terms.includes(w[0])).map(wordCard).join('')}</div>`;}return '<ol class="guided-steps"><li>Сұрақ нені анықтауды сұрайды?</li><li>Екі маңызды деректі немесе ғылыми ұғымды белгіле.</li><li>Деректерді салыстыр немесе байланысты түсіндір.</li><li>Шешіміңді ұсын және себебін ата.</li><li>Бір шектеу мен келесі тексеруді қос.</li><li lang="en">Complete: I suggest … because … However, …</li></ol>';}
- function evidenceForm(key){const draft=workspace.drafts[key]||{},item=task(key);return `<section class="panel tandem-composer"><span class="tag">ДӘЛЕЛМЕН ЖАУАП БЕР</span><h2>Ойыңды реттеп жаз</h2><p class="note">Жеке мәлімет жазба. Мысалы, оқушы коды ретінде O01 қолдан. Черновик пен сақталған жұмыстар тек осы браузерде қалады.</p><details ${Object.values(draft).some(v=>v)?'open':''}><summary>Жауап парағын ашу</summary><form class="evidence-form" data-task="${esc(key)}"><div class="form-pair"><label>Оқушы коды<input name="student" required pattern="[A-Za-z0-9_-]{1,12}" maxlength="12" placeholder="O01" value="${esc(draft.student||workspace.student)}" autocomplete="off"></label><label>Жұмыс кезеңі<select name="stage"><option value="baseline" ${draft.stage!=='final'?'selected':''}>Бастапқы жұмыс</option><option value="final" ${draft.stage==='final'?'selected':''}>Қорытынды жұмыс</option></select></label></div><p class="note">Бір кодты және бір тапсырманы екі кезеңде де қолдан. Әр сақтау жаңа нұсқа жасайды; бұрынғы жұмыстар өшпейді.</p>${fields.map(([name,label,placeholder])=>`<label>${label}<textarea name="${name}" ${name==='claim'?'required':''} maxlength="6000" ${name==='english'?'lang="en"':''} placeholder="${esc(placeholder)}">${esc(draft[name]||'')}</textarea></label>`).join('')}<fieldset class="support-checks"><legend>Осы жұмыста пайдаланған қолдау</legend>${Object.entries(supportNames).map(([kind,label])=>`<label><input type="checkbox" name="usedSupport" value="${kind}" ${(draft.supports||[]).includes(kind)?'checked':''}>${label}</label>`).join('')}</fieldset><p class="note">Қолдау түрлері жұмысқа тіркеледі. Қорытынды жұмыста қолданылған көмекті мұғаліммен бірге нақты белгіле.</p><div class="help-buttons"><button class="btn" type="submit">Портфолиоға сақтау</button><a class="btn secondary" href="#portfolio">Портфолионы ашу</a></div><div class="save-status" role="status"></div></form></details></section>`;}
+ function evidenceForm(key){const draft=workspace.drafts[key]||{},item=task(key);const stage=draft.stage??(item?.steps?'final':'baseline');return `<section class="panel tandem-composer"><span class="tag">ДӘЛЕЛМЕН ЖАУАП БЕР</span><h2>Ойыңды реттеп жаз</h2><p class="note">Жеке мәлімет жазба. Мысалы, оқушы коды ретінде O01 қолдан. Черновик пен сақталған жұмыстар тек осы браузерде қалады.</p><details ${item?.steps||Object.values(draft).some(v=>v)?'open':''}><summary>Жауап парағын ашу</summary><form class="evidence-form" data-task="${esc(key)}"><div class="form-pair"><label>Оқушы коды<input name="student" required pattern="[A-Za-z0-9_\\-]{1,12}" maxlength="12" placeholder="O01" value="${esc(draft.student||workspace.student)}" autocomplete="off"></label><label>Жұмыс кезеңі<select name="stage"><option value="baseline" ${stage!=='final'?'selected':''}>Бастапқы жұмыс</option><option value="final" ${stage==='final'?'selected':''}>Қорытынды жұмыс</option></select></label></div><p class="note">Бір кодты және бір тапсырманы екі кезеңде де қолдан. Әр сақтау жаңа нұсқа жасайды; бұрынғы жұмыстар өшпейді.</p>${fields.map(([name,label,placeholder])=>`<label>${label}<textarea name="${name}" ${name==='claim'?'required':''} maxlength="6000" ${name==='english'?'lang="en"':''} placeholder="${esc(placeholder)}">${esc(draft[name]||'')}</textarea></label>`).join('')}<fieldset class="support-checks"><legend>Осы жұмыста пайдаланған қолдау</legend>${Object.entries(supportNames).map(([kind,label])=>`<label><input type="checkbox" name="usedSupport" value="${kind}" ${(draft.supports||[]).includes(kind)?'checked':''}>${label}</label>`).join('')}</fieldset><p class="note">Қолдау түрлері жұмысқа тіркеледі. Қорытынды жұмыста қолданылған көмекті мұғаліммен бірге нақты белгіле.</p><div class="help-buttons"><button class="btn" type="submit">Портфолиоға сақтау</button><a class="btn secondary" href="#portfolio">Портфолионы ашу</a></div><div class="save-status" role="status"></div></form></details></section>`;}
  function helpContent(key,kind){const item=task(key);if(kind==='concept')return `<h3>Ұғымдық қолдау</h3><p>${esc(item?.kk||'Дерек — қорытындыны негіздейтін ақпарат. Салыстыру үшін өлшем бірлігі мен бақылау шарттарын ескер. Бір жағдайдағы нәтиже барлық жағдайға дәлел болмайды.')}</p><p>Биологпен бірге негізгі байланысты сызбамен түсіндіріп көр.</p>`;if(kind==='language')return '<h3>Ағылшынша сөйлем тіректері</h3><p lang="en">The data show …<br>I suggest … because …<br>Compared with …<br>However, these results are limited to …<br>We could test …</p><p>Алдымен ойыңды өзіңе ыңғайлы тілде ретте, содан кейін ағылшынша қысқа қорытынды құрастыр.</p>';return '<h3>Деректі талдау сұрақтары</h3><ol><li>Кесте немесе мәтін нені көрсетеді?</li><li>Өлшем бірлігі мен уақыт аралығы бірдей ме?</li><li>Қай екі мәнді салыстыра аласың?</li><li>Айырма неше бірлік немесе пайыздық тармақ?</li><li>Осы дерек қандай қорытындыға жеткіліксіз?</li></ol>';}
  function renderTools(key){return `<div class="tandem-tools" data-task="${esc(key)}">${supportPanel(key)}${evidenceForm(key)}</div>`;}
  const previousLesson=lesson;lesson=function(id){const html=previousLesson(id);return html+(lessonTab==='read'&&task('lesson/'+id)?renderTools('lesson/'+id):'');};
- const previousCase=casePage;casePage=function(id){let html=previousCase(id);if(!task('case/'+id))return html;html=html.replace(/<label class="field-label" for="case-answer">[\s\S]*?(?=<div id="case-feedback")/,`<p class="note">Жауапты төмендегі құрылымды парақта жаз.</p><div class="help-buttons"><button class="btn secondary" data-action="case-model" data-id="${esc(id)}">Жауабымды салыстыру</button><button class="btn secondary" data-action="print">Басып шығару</button></div>`);return html+renderTools('case/'+id);};
- const previousTeacher=teacher;teacher=function(){return previousTeacher()+`<section class="panel teamwork-entry"><h2>Ортақ бағалау және портфолио</h2><p>Екі мұғалім сақталған жауаптарды тоғыз өлшеммен бағалап, бастапқы және қорытынды жұмысты салыстыра алады.</p><div class="help-buttons"><a href="#assessment" class="btn">Ортақ бағалауды ашу</a><a href="#portfolio" class="btn secondary">Оқушы портфолиосы</a></div></section>`;};
+ const previousCase = casePage;
+ casePage = function(id) {
+  const item = task('case/' + id);
+  const html = previousCase(id);
+  if (!item) return html;
+  const finished = workspace.records.some(record => record.task === 'case/' + id
+   && record.student === workspace.student && record.stage === 'final');
+  const model = item.steps && !finished ? '' : `<button class="btn secondary" data-action="case-model" data-id="${esc(id)}">Жауабымды салыстыру</button>`;
+  const panel = `${item.steps ? rubricPreview() : ''}
+   <div class="help-buttons">${model}<button class="btn secondary" data-action="print">Басып шығару</button></div>`;
+  return html.replace(/<label class="field-label" for="case-answer">[\s\S]*?(?=<div id="case-feedback")/, panel)
+   + renderTools('case/' + id);
+ };
+ const previousTeacher=teacher;teacher=function(){return previousTeacher()+`<section class="panel teamwork-entry"><h2>Ортақ бағалау және портфолио</h2><p>Екі мұғалім жазбаша жауапты бес дескриптор бойынша бағалап, 10 балдық нәтижені портфолиодан қарайды.</p><div class="help-buttons"><a href="#assessment" class="btn">Ортақ бағалауды ашу</a><a href="#portfolio" class="btn secondary">Оқушы портфолиосы</a></div></section>`;};
  menu.push(['portfolio','book','Портфолио'],['assessment','teacher','Ортақ бағалау']);
  function localNote(){return '<div class="help-box"><strong>Осы құрылғыдағы жұмыс кеңістігі</strong><p>Сынып деректері серверге жіберілмейді және құрылғылар арасында автоматты синхрондалмайды. Екі мұғалім бір браузерде бағалай алады немесе JSON файлын бір-біріне бере алады. Тек оқушы кодтарын пайдалан.</p></div>';}
  let filterCode='';
@@ -39,9 +51,10 @@
   const priorCases = savedCases();
   const hasPortfolio = workspace.records.some(record => record.student === workspace.student);
   const inLab = location.hash === '#lab';
+  const inCase = location.hash.startsWith('#case/');
   const choices = [
    ...labJournal.results().map(result => `<label><input type="checkbox" name="lab" value="${esc(result.task)}" ${inLab?'checked':''}><span>${esc(labJournal.activityTitle(result.task))} · ${result.correct}/${result.total} · ${esc(formattedDate(result.date))}${result.answers.length?'':' · Бұрынғы жалпы ұпай'}</span></label>`),
-   ...attempts.map((attempt,index) => `<label><input type="checkbox" name="diagnostic" value="${index}" ${!inLab&&index===attempts.length-1?'checked':''}><span>Диагностика · ${esc(formattedDate(attempt.date))} · ${esc(attempt.result)}${attempt.answers?'':' · Бұрынғы жалпы ұпай'}</span></label>`).reverse(),
+   ...attempts.map((attempt,index) => `<label><input type="checkbox" name="diagnostic" value="${index}" ${!inLab&&!inCase&&index===attempts.length-1?'checked':''}><span>Диагностика · ${esc(formattedDate(attempt.date))} · ${esc(attempt.result)}${attempt.answers?'':' · Бұрынғы жалпы ұпай'}</span></label>`).reverse(),
    ...priorCases.map(([id,value]) => `<label><input type="checkbox" name="case" value="${esc(id)}"><span>${esc(caseTitle(id))} · ${esc(formattedDate(value.date))}</span></label>`),
    ...(workspace.records.length ? [`<label><input type="checkbox" name="portfolio" ${!inLab&&hasPortfolio?'checked':''}><span>Осы кодпен портфолиода сақталған жазбаша жұмыстар</span></label>`] : []),
   ];
@@ -77,7 +90,8 @@
  function classroomEntry(entry) {
   const byline = `<strong>${esc(entry.student)}</strong> · ${esc(formattedDate(entry.date))}`;
   if (entry.answer) {
-   return `<div class="classwork-entry"><p>${byline} · ${esc(task(entry.task)?.title || entry.task)} · ${stageName(entry.stage)}</p><a class="text-link" href="#assessment/${esc(entry.id)}">Жазбаша жұмысты ашу</a></div>`;
+   const result = entry.rubric10 ? ` · ${points10(entry)}` : '';
+   return `<div class="classwork-entry"><p>${byline} · ${esc(task(entry.task)?.title || entry.task)} · ${stageName(entry.stage)}${result}</p><a class="text-link" href="#assessment/${esc(entry.id)}">Жазбаша жұмысты ашу</a></div>`;
   }
   if (entry.kind === 'case') {
    return `<details class="classwork-entry"><summary>${byline} · ${esc(caseTitle(entry.task))}</summary><p data-user-text>${esc(entry.text)}</p></details>`;
@@ -140,10 +154,129 @@
   downloadPortfolio(submissionFiles.packageWork(records, submissions), `BioEnglish_${student}_zhumys.json`);
   status.textContent = 'Файл дайын. Оны мұғалімге жібер.';
  }
- function responseView(record){if(!record)return '<p class="empty">Бұл кезеңде сақталған жұмыс жоқ.</p>';return `<p><strong>${stageName(record.stage)}</strong></p><p class="note">${esc(new Date(record.date).toLocaleString('kk-KZ'))} · ${levels[record.support.level]||levels.independent}</p>${fields.map(([name,label])=>`<div class="answer-part"><h4>${label}</h4><p data-user-text>${esc(record.answer[name]||'—')}</p></div>`).join('')}<p class="note">Қолданылған қолдау:</p><ul>${record.support.supports.length?record.support.supports.map(kind=>`<li>${supportNames[kind]||'Қолдау'}</li>`).join(''):'<li>Қосымша қолдау белгіленбеген</li>'}</ul><div class="score-pills">${dimensions.map(d=>`<span>${d.title.split(' · ')[0]}: <b>${points(score(record,d.key))}</b></span>`).join('')}</div>${Object.values(record.comments||{}).some(Boolean)?`<div class="feedback"><strong>Мұғалімдердің кері байланысы</strong>${['biology','english','joint'].map(key=>record.comments[key]?`<p data-user-text>${esc(record.comments[key])}</p>`:'').join('')}</div>`:''}`;}
- function portfolioPage(){const records=workspace.records.filter(r=>!filterCode||r.student===filterCode),groups=new Map();for(const record of records){const k=record.student+'|'+record.task;const group=groups.get(k)||{student:record.student,task:record.task,versions:[]};group.versions.push(record);groups.set(k,group);}return `${title('Оқушы портфолиосы','Бастапқы және қорытынды жұмысты қатар көр. Қолдауды, дәлелді жауапты және өз өзгерісіңді талда.')}${localNote()}<section class="panel">${filterForm()}<div class="help-buttons"><button class="btn" data-work="export">Портфолионы JSON жүктеу</button><label class="btn secondary file-button">JSON файлдан қосу<input id="portfolio-import" type="file" accept="application/json,.json"></label><button class="btn secondary" data-work="print">Басып шығару</button></div><p class="note">JSON файл жауаптар мен мұғалім бағаларын қамтиды. Оны тек тиісті мұғаліммен бөліс. Құжаттар оқушы аты-жөнінсіз жүргізіледі.</p><div id="import-status" role="status"></div></section>${groups.size?[...groups.values()].map(group=>{const sorted=group.versions.slice().sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));const baseline=sorted.filter(r=>r.stage==='baseline').at(-1),final=sorted.filter(r=>r.stage==='final').at(-1);return `<section class="panel portfolio-comparison"><div class="section-heading"><div><span class="tag">${esc(group.student)}</span><h2>${esc(task(group.task)?.title||group.task)}</h2></div><a class="text-link" href="#${esc(group.task)}">Тапсырмаға оралу</a></div><div class="comparison-grid"><article>${responseView(baseline)}</article><article>${responseView(final)}</article></div><h3>Бағалаудағы өзгеріс</h3><div class="score-pills">${dimensions.map(d=>{const a=score(baseline,d.key),b=score(final,d.key);return `<span>${d.title.split(' · ')[0]}: <b>${a!==null&&b!==null?(b-a>0?'+':'')+(b-a):'НД'}</b></span>`;}).join('')}</div><p class="note">Өзгеріс тек екі жұмыс та тиісті өлшеммен бағаланғанда есептеледі. Қолдау мен тапсырма шарттары әртүрлі болса, айырманы әдістің әсері деп бірден түсіндіруге болмайды.</p><details><summary>Сақталған нұсқалар тарихы</summary><ul>${sorted.map(record=>`<li>${stageName(record.stage)} · ${esc(new Date(record.date).toLocaleString('kk-KZ'))} <a class="text-link" href="#assessment/${record.id}">Бағалауды ашу</a> <button class="text-btn" data-work="delete" data-record="${record.id}">Нұсқаны өшіру</button></li>`).join('')}</ul></details></section>`;}).join(''):'<section class="panel empty"><h2>Портфолио әзірге бос</h2><p>Кез келген сабақтағы немесе кейстегі «Дәлелмен жауап бер» парағын толтырып, жұмысты сақта.</p><a class="btn" href="#lessons">Сабақты таңдау</a></section>'}`;}
- function assessmentPage(id){const record=workspace.records.find(r=>r.id===id);if(!record)return `${title('Екі мұғалімнің ортақ бағалауы','Әр өлшемді мұғалім бағалайды. Сайт тек енгізілген ұпайларды қосады.')}${localNote()}<section class="panel">${filterForm()}${workspace.records.length?`<div class="table-scroll"><table class="data-table"><thead><tr><th>Код</th><th>Тапсырма</th><th>Кезең</th><th>Бағалау</th></tr></thead><tbody>${workspace.records.filter(r=>!filterCode||r.student===filterCode).slice().reverse().map(r=>`<tr><td>${esc(r.student)}</td><td>${esc(task(r.task)?.title||r.task)}</td><td>${stageName(r.stage)}</td><td><a class="text-link" href="#assessment/${r.id}">Жұмысты бағалау</a></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Бағалайтын жұмыс жоқ. Алдымен оқушы жауап парағын сақтасын.</p>'}</section>`;
- return `${title('Жұмысты бірлесіп бағалау',record.student+' · '+(task(record.task)?.title||record.task))}<a class="text-link" href="#assessment">Бағалау тізіміне оралу</a><div class="evaluation-layout"><section class="panel">${responseView(record)}</section><section class="panel"><h2>Тоғыз өлшем бойынша бағалау</h2><p class="note">НД — бағалауға дерек жоқ. 0 — жауап бар, бірақ өлшем орындалмаған. 1 — ішінара орындалған. 2 — толық әрі дұрыс орындалған. Әр бағыттың қосындысы 0–6 балл.</p><form id="rubric-form" data-record="${record.id}">${dimensions.map(d=>`<fieldset class="rubric-dimension"><legend>${d.title}</legend>${d.criteria.map((criterion,i)=>{const value=record.rubric[d.key]?.[i];return `<label>${criterion}<select name="${d.key}-${i}"><option value="">НД</option>${[0,1,2].map(n=>`<option value="${n}" ${value===n?'selected':''}>${n}</option>`).join('')}</select></label>`;}).join('')}</fieldset>`).join('')}<label>Биология мұғалімінің пікірі<textarea name="biology" maxlength="3000">${esc(record.comments?.biology||'')}</textarea></label><label>Ағылшын тілі мұғалімінің пікірі<textarea name="english" maxlength="3000">${esc(record.comments?.english||'')}</textarea></label><label>Ортақ келесі қадам<textarea name="joint" maxlength="3000">${esc(record.comments?.joint||'')}</textarea></label><button class="btn">Бағалауды сақтау</button><div id="rubric-status" role="status"></div></form></section></div>`;}
+ const points10 = record => {
+  const total = classroomRubric.total(record?.rubric10);
+  return total === null ? 'НД' : total + '/10';
+ };
+
+ function legacyScores(record) {
+  return `<div class="score-pills">${dimensions.map(d => `<span>${d.title.split(' · ')[0]} · <b>${points(score(record,d.key))}</b></span>`).join('')}</div>`;
+ }
+
+ function shownAssessment(record) {
+  const result = record.rubric10 || !record.rubric
+   ? `<p class="assessment-total"><strong>10 балдық нәтиже</strong> · <b>${points10(record)}</b></p>`
+   : '';
+  const earlier = record.rubric
+   ? `<details class="assessment-rubric-preview"><summary>Зерттеу шкалалары</summary>${legacyScores(record)}</details>`
+   : '';
+  return result + earlier;
+ }
+
+ function responseView(record) {
+  if (!record) return '<p class="empty">Бұл кезеңде сақталған жұмыс жоқ.</p>';
+  const shownSupports = record.support.supports.map(kind => `<li>${supportNames[kind] || 'Қолдау'}</li>`).join('');
+  const teacherComments = ['biology','english','joint'].map(key => record.comments?.[key]
+   ? `<p data-user-text>${esc(record.comments[key])}</p>` : '').join('');
+  return `<p><strong>${stageName(record.stage)}</strong></p>
+   <p class="note">${esc(formattedDate(record.date))} · ${levels[record.support.level] || levels.independent}</p>
+   ${shownAssessment(record)}
+   ${fields.map(([name,label]) => `<div class="answer-part"><h4>${label}</h4><p data-user-text>${esc(record.answer[name] || '—')}</p></div>`).join('')}
+   <p class="note">Қолданылған қолдау</p>
+   <ul>${shownSupports || '<li>Қосымша қолдау белгіленбеген</li>'}</ul>
+   ${teacherComments ? `<div class="feedback"><strong>Мұғалімдердің кері байланысы</strong>${teacherComments}</div>` : ''}`;
+ }
+
+ function compareAssessment(baseline, final) {
+  const change = (first, last) => first === null || last === null ? 'НД' : (last-first > 0 ? '+' : '') + (last-first);
+  if (baseline?.rubric10 || final?.rubric10 || !baseline?.rubric || !final?.rubric) {
+   const diff = change(classroomRubric.total(baseline?.rubric10), classroomRubric.total(final?.rubric10));
+   return `<div class="score-pills"><span>10 балдық шкаладағы өзгеріс · <b>${diff}</b></span></div>`;
+  }
+  return `<div class="score-pills">${dimensions.map(d => `<span>${d.title.split(' · ')[0]} · <b>${change(score(baseline,d.key),score(final,d.key))}</b></span>`).join('')}</div>`;
+ }
+
+ function portfolioGroup(group) {
+  const sorted = group.versions.slice().sort((a,b) => Date.parse(a.date)-Date.parse(b.date));
+  const baseline = sorted.filter(record => record.stage === 'baseline').at(-1);
+  const final = sorted.filter(record => record.stage === 'final').at(-1);
+  return `<section class="panel portfolio-comparison">
+   <div class="section-heading"><div><span class="tag">${esc(group.student)}</span><h2>${esc(task(group.task)?.title || group.task)}</h2></div><a class="text-link" href="#${esc(group.task)}">Тапсырмаға оралу</a></div>
+   <div class="comparison-grid"><article>${responseView(baseline)}</article><article>${responseView(final)}</article></div>
+   <h3>Бағалаудағы өзгеріс</h3>
+   ${compareAssessment(baseline, final)}
+   <p class="note">Өзгеріс бірдей шкалада толық бағаланған жұмыстардан есептеледі. Қорытындыда тапсырма мен қолдау шарттарын ескер.</p>
+   <details><summary>Сақталған нұсқалар тарихы</summary><ul>${sorted.map(record => `<li>${stageName(record.stage)} · ${esc(formattedDate(record.date))} <a class="text-link" href="#assessment/${esc(record.id)}">Бағалауды ашу</a> <button class="text-btn" data-work="delete" data-record="${esc(record.id)}">Нұсқаны өшіру</button></li>`).join('')}</ul></details>
+  </section>`;
+ }
+
+ function portfolioPage() {
+  const groups = new Map();
+  for (const record of workspace.records.filter(meetsFilter)) {
+   const key = record.student + '|' + record.task;
+   const group = groups.get(key) || {student:record.student, task:record.task, versions:[]};
+   group.versions.push(record);
+   groups.set(key, group);
+  }
+  return `${title('Оқушы портфолиосы','Бастапқы және қорытынды жұмысты қатар көр. Қолдауды, дәлелді жауапты және өз өзгерісіңді талда.')}
+   ${localNote()}
+   <section class="panel">${filterForm()}
+    <div class="help-buttons">
+     <button class="btn" data-work="export">Портфолионы JSON жүктеу</button>
+     <label class="btn secondary file-button">JSON файлдан қосу<input id="portfolio-import" type="file" accept="application/json,.json"></label>
+     <button class="btn secondary" data-work="print">Басып шығару</button>
+    </div>
+    <p class="note">JSON файл жауаптар мен мұғалім бағаларын қамтиды. Оны тек тиісті мұғаліммен бөліс. Құжаттар оқушы аты-жөнінсіз жүргізіледі.</p>
+    <div id="import-status" role="status"></div>
+   </section>
+   ${groups.size ? [...groups.values()].map(portfolioGroup).join('') : '<section class="panel empty"><h2>Портфолио әзірге бос</h2><p>Кез келген сабақтағы немесе кейстегі «Дәлелмен жауап бер» парағын толтырып, жұмысты сақта.</p><a class="btn" href="#lessons">Сабақты таңдау</a></section>'}`;
+ }
+
+ function rubricPreview() {
+  return `<details class="assessment-rubric-preview"><summary>10 балдық дескрипторлар</summary>
+    <p>Бес өлшемнің әрқайсысына 0–2 балл беріледі.</p>
+    <ul>${classroomRubric.criteria.map(criterion => `<li><strong>${criterion.title}</strong> · ${criterion.two}</li>`).join('')}</ul>
+   </details>`;
+ }
+
+ function assessmentPage(id) {
+  const record = workspace.records.find(r => r.id === id);
+  if (!record) {
+   const rows = workspace.records.filter(meetsFilter).slice().reverse().map(r => `<tr>
+    <td>${esc(r.student)}</td><td>${esc(task(r.task)?.title || r.task)}</td><td>${stageName(r.stage)}</td>
+    <td>${points10(r)}</td><td><a class="text-link" href="#assessment/${esc(r.id)}">Жұмысты бағалау</a></td></tr>`).join('');
+   return `${title('Екі мұғалімнің ортақ бағалауы','Жазбаша жұмысты бес дескриптор бойынша 10 балмен бағалаңыз.')}${localNote()}
+    <section class="panel">${rubricPreview()}${filterForm()}
+    ${rows ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>Код</th><th>Тапсырма</th><th>Кезең</th><th>Балл</th><th>Бағалау</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="empty">Бағалайтын жұмыс жоқ. Алдымен оқушы жауап парағын сақтасын.</p>'}</section>`;
+  }
+  const current = record.rubric10 || classroomRubric.empty();
+  return `${title('Жұмысты бірлесіп бағалау',record.student+' · '+(task(record.task)?.title || record.task))}
+   <a class="text-link" href="#assessment">Бағалау тізіміне оралу</a>
+   <div class="evaluation-layout">
+    <section class="panel" id="assessment-response">${responseView(record)}</section>
+    <section class="panel">
+     <h2>10 балдық рубрика</h2>
+     <p class="note">0 балл — өлшем орындалмады. Дәлел жетпеген өлшемге НД қойылады. Жиынтық балл бес өлшем де бағаланғанда шығады.</p>
+     <p class="assessment-total"><strong>Жиынтық</strong> · <b id="rubric-total">${points10(record)}</b></p>
+     <form id="rubric-form" data-record="${esc(record.id)}">
+      ${classroomRubric.criteria.map(criterion => `<fieldset class="rubric-dimension rubric-ten-item">
+       <legend>${criterion.title}</legend>
+       <p><strong>2 балл</strong> · ${criterion.two}</p><p><strong>1 балл</strong> · ${criterion.one}</p>
+       <label>Балл<select name="${criterion.key}" aria-label="${criterion.title}">
+        <option value="" ${current[criterion.key]===null?'selected':''}>НД</option>
+        ${[0,1,2].map(n => `<option value="${n}" ${current[criterion.key]===n?'selected':''}>${n}</option>`).join('')}
+       </select></label>
+      </fieldset>`).join('')}
+      <label>Биология мұғалімінің пікірі<textarea name="biology" maxlength="3000">${esc(record.comments?.biology || '')}</textarea></label>
+      <label>Ағылшын тілі мұғалімінің пікірі<textarea name="english" maxlength="3000">${esc(record.comments?.english || '')}</textarea></label>
+      <label>Ортақ келесі қадам<textarea name="joint" maxlength="3000">${esc(record.comments?.joint || '')}</textarea></label>
+      <button class="btn">Бағалауды сақтау</button>
+      <div id="rubric-status" role="status"></div>
+     </form>
+    </section>
+   </div>`;
+ }
+
  const previousRender = render;
  render = function() {
   previousRender();
@@ -155,7 +288,18 @@
    $('#breadcrumb').textContent = 'Оқу кеңістігі / ' + name;
    document.title = name + ' · BioEnglish Tandem';
   }
-  if (route === 'diagnostic' || route === 'portfolio' || route === 'lab') {
+  if (route === 'lab') {
+   for (const panel of main.querySelectorAll('[data-lab-activity]')) {
+    const id = labAssessmentCases[panel.dataset.labActivity];
+    if (!id) continue;
+    panel.insertAdjacentHTML('beforeend', `<section class="lab-challenge">
+     <h3>Дәлелді жауап · 10 балл</h3>
+     <p>Жаңа деректі талдап, шешіміңді өз сөзіңмен негізде.</p>
+     <a class="btn" href="#case/${id}">10 балдық тапсырманы ашу</a>
+    </section>`);
+   }
+  }
+  if (route === 'diagnostic' || route === 'portfolio' || route === 'lab' || (route === 'case' && task('case/' + id))) {
    main.insertAdjacentHTML('beforeend', studentSubmissionPanel());
   }
   if (route === 'teacher') {
@@ -169,7 +313,70 @@
  document.addEventListener('change',event=>{const form=event.target.closest('.evidence-form');if(form){if(event.target.name==='stage'){form.querySelectorAll('[name=usedSupport]').forEach(input=>input.checked=false);preference(form.dataset.task).supports=[];}draftFrom(form);persist();}if (['portfolio-import', 'classroom-import'].includes(event.target.id)) {
    importFiles(event.target);
   }});
- document.addEventListener('submit',event=>{const form=event.target;if(form.matches('.evidence-form')){event.preventDefault();draftFrom(form);const values=workspace.drafts[form.dataset.task];if(!/^[A-Za-z0-9_-]{1,12}$/.test(values.student)||!values.claim.trim())return;workspace.student=values.student;const record={id:crypto.randomUUID(),student:values.student,task:form.dataset.task,stage:values.stage==='final'?'final':'baseline',date:new Date().toISOString(),answer:Object.fromEntries(fields.map(([key])=>[key,values[key].trim()])),support:{level:preference(form.dataset.task).level,supports:values.supports.slice()},rubric:emptyRubric(),comments:{biology:'',english:'',joint:''}};workspace.records.push(record);if(persist())form.querySelector('.save-status').textContent='Жұмыс портфолиоға сақталды. Мұғалімге арналған файлды портфолиодан жүкте.';else workspace.records.pop();}if(form.id==='portfolio-filter'){event.preventDefault();filterCode=String(new FormData(form).get('student')||'');render();}if(form.id==='rubric-form'){event.preventDefault();const record=workspace.records.find(r=>r.id===form.dataset.record);if(!record)return;const data=new FormData(form),rubric={};for(const d of dimensions)rubric[d.key]=[0,1,2].map(i=>{const v=data.get(d.key+'-'+i);return v===''?null:Number(v);});if(!Object.values(rubric).flat().every(v=>v===null||[0,1,2].includes(v)))return;record.rubric=rubric;record.comments=Object.fromEntries(['biology','english','joint'].map(k=>[k,String(data.get(k)||'').slice(0,3000)]));record.assessedAt=new Date().toISOString();if(persist()){$('#rubric-status').textContent='Бағалау сақталды. Нәтижені портфолиодан көре аласың.';const display=document.querySelector('.evaluation-layout .score-pills');if(display)display.innerHTML=dimensions.map(d=>`<span>${d.title.split(' · ')[0]}: <b>${points(score(record,d.key))}</b></span>`).join('');}}});
+ document.addEventListener('submit', event => {
+  const form = event.target;
+  if (form.matches('.evidence-form')) {
+   event.preventDefault();
+   draftFrom(form);
+   const key = form.dataset.task;
+   const values = workspace.drafts[key];
+   if (!submissionFiles.studentCode.test(values.student) || !values.claim.trim()) return;
+   const record = {
+    id: crypto.randomUUID(),
+    student: values.student,
+    task: key,
+    stage: values.stage === 'final' ? 'final' : 'baseline',
+    date: new Date().toISOString(),
+    answer: Object.fromEntries(fields.map(([name]) => [name, values[name].trim()])),
+    support: {level: preference(key).level, supports: values.supports.slice()},
+    rubric10: classroomRubric.empty(),
+    comments: {biology:'', english:'', joint:''},
+   };
+   const oldStudent = workspace.student;
+   workspace.student = values.student;
+   workspace.records.push(record);
+   if (!persist()) {
+    workspace.records.pop();
+    workspace.student = oldStudent;
+    return;
+   }
+   form.querySelector('.save-status').textContent = 'Жұмыс портфолиоға сақталды. Мұғалімге арналған файлды жүкте.';
+   const caseItem = key.startsWith('case/') ? task(key) : null;
+   if (caseItem?.steps && record.stage === 'final' && !$('#main [data-action="case-model"]')) {
+    form.querySelector('.help-buttons').insertAdjacentHTML('beforeend', `<button class="btn secondary" type="button" data-action="case-model" data-id="${esc(caseItem.id)}">Жауабымды салыстыру</button>`);
+   }
+   refreshStudentSubmission(values.student);
+  }
+  if (form.id === 'portfolio-filter') {
+   event.preventDefault();
+   filterCode = String(new FormData(form).get('student') || '');
+   render();
+  }
+  if (form.id === 'rubric-form') {
+   event.preventDefault();
+   const index = workspace.records.findIndex(record => record.id === form.dataset.record);
+   if (index === -1) return;
+   const data = new FormData(form);
+   const selections = classroomRubric.criteria.map(({key}) => [key, data.get(key)]);
+   if (!selections.every(([, value]) => ['', '0', '1', '2'].includes(value))) return;
+   const previous = workspace.records[index];
+   const graded = {
+    ...previous,
+    rubric10: Object.fromEntries(selections.map(([key, value]) => [key, value === '' ? null : Number(value)])),
+    comments: Object.fromEntries(['biology','english','joint'].map(key => [key, String(data.get(key) || '').slice(0,3000)])),
+    assessedAt: new Date().toISOString(),
+   };
+   workspace.records[index] = graded;
+   if (!persist()) {
+    workspace.records[index] = previous;
+    return;
+   }
+   $('#rubric-total').textContent = points10(graded);
+   $('#assessment-response').innerHTML = responseView(graded);
+   $('#rubric-status').textContent = 'Бағалау сақталды.';
+  }
+ });
+
  document.addEventListener('click',event=>{const button=event.target.closest('[data-work]');if(!button)return;const action=button.dataset.work,key=button.dataset.task;if(action==='help'){const pref=preference(key),kind=button.dataset.kind;if(!pref.supports.includes(kind))pref.supports.push(kind);const form=button.closest('.tandem-tools').querySelector('.evidence-form');form.querySelector('[name=usedSupport][value='+kind+']').checked=true;draftFrom(form);persist();button.closest('.tandem-support').querySelector('.support-content').innerHTML=helpContent(key,kind);}if(action==='level'){const pref=preference(key);pref.level=button.dataset.level;persist();const panel=button.closest('.tandem-support');panel.querySelectorAll('[data-work="level"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.level===pref.level)));panel.querySelector('.level-guidance').innerHTML=levelGuidance(key);}if(action==='delete'){modal(`<h2>Осы нұсқаны өшіру керек пе?</h2><p>Таңдалған жұмыс пен оған қойылған бағалар осы браузерден өшеді. Алдымен JSON көшірмесін жүктеуге болады.</p><div class="help-buttons"><button class="btn" data-work="confirm-delete" data-record="${button.dataset.record}">Нұсқаны өшіру</button><button class="btn secondary" data-action="close">Бас тарту</button></div>`);}if(action==='confirm-delete'){const previous=workspace.records;workspace.records=previous.filter(r=>r.id!==button.dataset.record);if(persist()){$('#modal').close();render();}else workspace.records=previous;}if(action==='print')window.print();if (action === 'export') {
    downloadPortfolio(submissionFiles.packageWork(workspace.records.filter(meetsFilter), workspace.submissions.filter(meetsFilter)), 'BioEnglish_portfolio.json');
   }
@@ -194,10 +401,10 @@
   }
  });
 
- document.addEventListener('bioenglish-lab-result', () => {
+ function refreshStudentSubmission(student) {
   const panel = $('#student-submission');
-  if (!panel || location.hash !== '#lab') return;
-  const studentCode = panel.querySelector('[name="student"]')?.value;
+  if (!panel) return;
+  const studentCode = student ?? (panel.querySelector('[name="student"]')?.value || workspace.student);
   const before = new Map([...panel.querySelectorAll('input[type="checkbox"]')]
    .map(input => [input.name + ':' + input.value, input.checked]));
   panel.outerHTML = studentSubmissionPanel(studentCode);
@@ -205,8 +412,10 @@
    const key = input.name + ':' + input.value;
    if (before.has(key)) input.checked = before.get(key);
   }
- });
- function validRecord(record){return record&&typeof record.id==='string'&&/^[A-Za-z0-9_-]{1,90}$/.test(record.id)&&typeof record.student==='string'&&/^[A-Za-z0-9_-]{1,12}$/.test(record.student)&&typeof record.task==='string'&&!!task(record.task)&&['baseline','final'].includes(record.stage)&&typeof record.date==='string'&&Number.isFinite(Date.parse(record.date))&&record.answer&&fields.every(([k])=>typeof record.answer[k]==='string'&&record.answer[k].length<=6000)&&record.support&&Object.hasOwn(levels,record.support.level)&&Array.isArray(record.support.supports)&&record.support.supports.every(k=>Object.hasOwn(supportNames,k))&&record.rubric&&dimensions.every(d=>Array.isArray(record.rubric[d.key])&&record.rubric[d.key].length===3&&record.rubric[d.key].every(v=>v===null||[0,1,2].includes(v)))&&record.comments&&['biology','english','joint'].every(k=>typeof record.comments[k]==='string'&&record.comments[k].length<=3000);}
+ }
+ document.addEventListener('bioenglish-lab-result', () => refreshStudentSubmission());
+
+ function validRecord(record){return record&&typeof record.id==='string'&&/^[A-Za-z0-9_-]{1,90}$/.test(record.id)&&typeof record.student==='string'&&/^[A-Za-z0-9_-]{1,12}$/.test(record.student)&&typeof record.task==='string'&&!!task(record.task)&&['baseline','final'].includes(record.stage)&&typeof record.date==='string'&&Number.isFinite(Date.parse(record.date))&&record.answer&&fields.every(([k])=>typeof record.answer[k]==='string'&&record.answer[k].length<=6000)&&record.support&&Object.hasOwn(levels,record.support.level)&&Array.isArray(record.support.supports)&&record.support.supports.every(k=>Object.hasOwn(supportNames,k))&&(Object.hasOwn(record,'rubric10')?classroomRubric.valid(record.rubric10):record.rubric&&dimensions.every(d=>Array.isArray(record.rubric[d.key])&&record.rubric[d.key].length===3&&record.rubric[d.key].every(v=>v===null||[0,1,2].includes(v))))&&record.comments&&['biology','english','joint'].every(k=>typeof record.comments[k]==='string'&&record.comments[k].length<=3000);}
  let importing = false;
  async function importFiles(input) {
   const files = [...input.files];
