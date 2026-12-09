@@ -66,17 +66,45 @@
   function record(kind, task = '', result = '', details = '', section = route().section) {
     const member = endpoint ? getMember() : null;
     if (!member || !studentRoutes.has(section)) return;
-    const event = {
-      id: crypto.randomUUID(), at: new Date().toISOString(), kind,
+    enqueue(member, {id: crypto.randomUUID(), ...activity({kind, task, result, details, section})});
+    schedule(2800);
+    showStatus();
+  }
+
+  function activity({kind, task = '', result = '', details = '', section, date}) {
+    return {
+      at: date ? new Date(date).toISOString() : new Date().toISOString(), kind,
       section: labelRoute(section), task: String(task).slice(0,220), result: String(result).slice(0,180),
       details: String(details).slice(0,42000),
     };
+  }
+
+  function enqueue(member, event) {
     const item = {key: member.key, event};
     const name = eventPrefix + event.id;
     try { localStorage.setItem(name, JSON.stringify(item)); }
     catch (_) { temporary.set(name, item); }
-    schedule(2800);
+  }
+
+  async function sendSaved(items, {student, sendNow = false} = {}) {
+    const member = endpoint ? getMember() : null;
+    if (!member || (student && student !== member.student)) return {joined: false};
+    const events = await Promise.all(items.map(async item => {
+      const event = activity(item);
+      // Use one journal identifier for the automatic and manual delivery of the same saved work.
+      const source = JSON.stringify([member.key, item.kind, item.ref, event.at]);
+      const hash = await crypto.subtle.digest('SHA-256', counter.encode(source));
+      const hex = Array.from(new Uint8Array(hash).slice(0,16), byte => byte.toString(16).padStart(2,'0')).join('');
+      const id = [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+      return {id, ...event};
+    }));
+    if (getMember()?.key !== member.key) return {joined: false};
+    for (const event of events) enqueue(member, event);
     showStatus();
+    if (sendNow) await flush();
+    else schedule(2800);
+    const queued = new Set(pending(member.key).map(([,event]) => event.id));
+    return {joined: true, waiting: events.some(event => queued.has(event.id))};
   }
 
   function recordPage() {
@@ -316,7 +344,7 @@
   window.addEventListener('hashchange', recordPage);
   window.addEventListener('online', () => flush());
   window.addEventListener('pagehide', () => flush(true));
-  window.bioEnglishClassroom = {record, get student() { return endpoint ? getMember()?.student : null; }};
+  window.bioEnglishClassroom = {record, sendSaved, get student() { return endpoint ? getMember()?.student : null; }};
   render();
   recordPage();
   if (endpoint) flush();

@@ -75,6 +75,21 @@ const submissionFiles = (() => {
     };
   }
 
+  function activity(entry) {
+    const {date, task} = entry;
+    if (entry.kind === 'case') {
+      return {date, ref: task, kind: 'legacy_case', section: 'case',
+        task: cases.find(item => item.id === task)?.title || task, details: entry.text};
+    }
+    const details = (entry.answers || []).map(({question, selected}) => question + ' → ' + selected).join('\n');
+    if (entry.kind === 'lab') {
+      return {date, ref: task, kind: 'lab_result', section: 'lab', task: labJournal.activityTitle(task),
+        result: entry.correct + '/' + entry.total, details};
+    }
+    return {date, ref: diagnosticName, kind: 'diagnostic_result', section: 'diagnostic', task: diagnosticName,
+      result: `Ғылыми: ${entry.science}/2 · Ағылшынша: ${entry.english}/2`, details};
+  }
+
   function readPackage(data, validRecord) {
     if (!data || data.format !== 'BioEnglishPortfolio' || data.version !== 1
       || !Array.isArray(data.records) || data.records.length > 1000
@@ -111,5 +126,5 @@ const submissionFiles = (() => {
     return {records, submissions: [...submissions.values()]};
   }
 
-  return {diagnosticName, studentCode, diagnosticEntry, normalize, packageWork, readPackage, mergeWork};
+  return {diagnosticName, studentCode, diagnosticEntry, normalize, packageWork, activity, readPackage, mergeWork};
 })();

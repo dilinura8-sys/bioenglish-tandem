@@ -39,13 +39,13 @@ const labJournal = (() => {
 
   function record(task, correct, total, answers) {
     const date = new Date().toISOString();
-    state.labResults = {...state.labResults, [task]: {task, date, correct, total, answers}};
+    const result = {task, date, correct, total, answers};
+    state.labResults = {...state.labResults, [task]: result};
     state.attempts.push({date, name: activityTitle(task), result: correct + '/' + total});
     save();
     refresh();
     document.dispatchEvent(new Event('bioenglish-lab-result'));
-    const evidence = answers.map(({question, selected}) => question + ' → ' + selected).join('\n');
-    window.bioEnglishClassroom?.record('lab_result', activityTitle(task), correct + '/' + total, evidence);
+    window.bioEnglishClassroom?.sendSaved?.([submissionFiles.activity({...result, kind: 'lab'})]);
   }
 
   function navigation() {

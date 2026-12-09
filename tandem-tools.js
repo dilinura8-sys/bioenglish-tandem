@@ -47,25 +47,31 @@
  const meetsFilter = record => !filterCode || record.student === filterCode;
 
  function studentSubmissionPanel(studentCode=workspace.student) {
+  const assigned = window.bioEnglishClassroom?.student;
   const attempts = diagnosticAttempts();
   const priorCases = savedCases();
   const hasPortfolio = workspace.records.some(record => record.student === workspace.student);
   const inLab = location.hash.split('/')[0] === '#lab';
   const inCase = location.hash.startsWith('#case/');
   const choices = [
-   ...labJournal.results().map(result => `<label><input type="checkbox" name="lab" value="${esc(result.task)}" ${inLab?'checked':''}><span>${esc(labJournal.activityTitle(result.task))} · ${result.correct}/${result.total} · ${esc(formattedDate(result.date))}${result.answers.length?'':' · Бұрынғы жалпы ұпай'}</span></label>`),
-   ...attempts.map((attempt,index) => `<label><input type="checkbox" name="diagnostic" value="${index}" ${!inLab&&!inCase&&index===attempts.length-1?'checked':''}><span>Диагностика · ${esc(formattedDate(attempt.date))} · ${esc(attempt.result)}${attempt.answers?'':' · Бұрынғы жалпы ұпай'}</span></label>`).reverse(),
+   ...labJournal.results().map(result => `<label><input type="checkbox" name="lab" value="${esc(result.task)}" ${!assigned&&inLab?'checked':''}><span>${esc(labJournal.activityTitle(result.task))} · ${result.correct}/${result.total} · ${esc(formattedDate(result.date))}${result.answers.length?'':' · Бұрынғы жалпы ұпай'}</span></label>`),
+   ...attempts.map((attempt,index) => `<label><input type="checkbox" name="diagnostic" value="${index}" ${!assigned&&!inLab&&!inCase&&index===attempts.length-1?'checked':''}><span>Диагностика · ${esc(formattedDate(attempt.date))} · ${esc(attempt.result)}${attempt.answers?'':' · Бұрынғы жалпы ұпай'}</span></label>`).reverse(),
    ...priorCases.map(([id,value]) => `<label><input type="checkbox" name="case" value="${esc(id)}"><span>${esc(caseTitle(id))} · ${esc(formattedDate(value.date))}</span></label>`),
-   ...(workspace.records.length ? [`<label><input type="checkbox" name="portfolio" ${!inLab&&hasPortfolio?'checked':''}><span>Осы кодпен портфолиода сақталған жазбаша жұмыстар</span></label>`] : []),
+   ...(assigned
+    ? workspace.records.filter(validRecord).slice().reverse().map(record => `<label><input type="checkbox" name="written" value="${esc(record.id)}"><span>${esc(task(record.task)?.title || record.task)} · ${stageName(record.stage)} · ${esc(formattedDate(record.date))} · ${esc(record.student)}</span></label>`)
+    : workspace.records.length ? [`<label><input type="checkbox" name="portfolio" ${!inLab&&hasPortfolio?'checked':''}><span>Осы кодпен портфолиода сақталған жазбаша жұмыстар</span></label>`] : []),
   ];
   return `<section class="panel classwork-panel" id="student-submission">
    <h2>Жұмысты мұғалімге тапсыру</h2>
-   <p>Жұмысыңды файлға жүктеп, мұғалімге жібер. Файлға өз жұмысыңды ғана таңда.</p>
+   <p>${assigned ? 'Осы браузерде сақталған өз жұмысыңды таңда. Оны қайта орындамай сынып журналына жібере аласың.' : 'Сынып журналына жіберу үшін мұғалім берген жеке сілтемені осы браузерде аш. Жұмысты файл ретінде де тапсыра аласың.'}</p>
    ${choices.length ? `<form id="student-submission-form" class="classwork-form">
     <label for="submission-student">Мұғалім берген оқушы коды</label>
-    <input id="submission-student" name="student" required maxlength="12" autocomplete="off" placeholder="O01" value="${esc(studentCode)}">
-    <fieldset class="support-checks"><legend>Файлға қосылатын жұмыстар</legend>${choices.join('')}</fieldset>
-    <div class="help-buttons"><button class="btn" type="submit">Мұғалімге арналған файлды жүктеу</button></div>
+    <input id="submission-student" name="student" required maxlength="12" autocomplete="off" placeholder="O01" value="${esc(assigned || studentCode)}" ${assigned?'readonly':''}>
+    <fieldset class="support-checks"><legend>Тапсыратын жұмыс</legend>${choices.join('')}</fieldset>
+    <div class="help-buttons">
+     ${assigned?'<button class="btn" type="submit" value="journal">Журналға жіберу</button>':''}
+     <button class="btn${assigned?' secondary':''}" type="submit" value="file">Мұғалімге арналған файлды жүктеу</button>
+    </div>
     <p class="note">Жауапқа аты-жөніңді немесе басқа жеке мәліметті жазба.</p>
     <div id="student-submission-status" role="status"></div>
    </form>` : inLab ? '<p class="note">Мұғалімге тапсыру үшін алдымен зертхана тапсырмасының жауабын тексер.</p>' : '<p class="note">Алдымен диагностика нәтижесін көр немесе жазбаша жұмысты портфолиоға сақта.</p>'}
@@ -120,7 +126,7 @@
   setTimeout(() => URL.revokeObjectURL(url), 1500);
  }
 
- function downloadStudentWork(form) {
+ async function submitStudentWork(form, delivery) {
   const data = new FormData(form);
   const student = String(data.get('student') || '').trim();
   const status = $('#student-submission-status');
@@ -131,7 +137,10 @@
   }
 
   const attempts = diagnosticAttempts();
-  const records = data.has('portfolio') ? workspace.records.filter(record => record.student === student) : [];
+  const selectedIds = new Set(data.getAll('written'));
+  const records = data.has('portfolio')
+   ? workspace.records.filter(record => record.student === student)
+   : workspace.records.filter(record => selectedIds.has(record.id) && validRecord(record));
   const submissions = data.getAll('diagnostic').map(index => submissionFiles.diagnosticEntry(attempts[Number(index)], student));
   const labs = new Map(labJournal.results().map(result => [result.task, result]));
   for (const task of data.getAll('lab')) {
@@ -149,11 +158,37 @@
    return;
   }
   if (!records.length && !submissions.length) {
-   status.textContent = 'Тапсыратын жұмысты таңда. Портфолио үшін бұрынғы оқушы кодын енгіз.';
+   status.textContent = delivery === 'journal' ? 'Тапсыратын жұмысты белгіле.'
+    : 'Тапсыратын жұмысты таңда. Портфолио үшін бұрынғы оқушы кодын енгіз.';
+   return;
+  }
+  if (delivery === 'journal') {
+   const detail = [...records.map(writtenActivity), ...submissions.map(submissionFiles.activity)];
+   const button = form.querySelector('button[value="journal"]');
+   button.disabled = true;
+   status.textContent = 'Жұмыс журналға жіберіліп жатыр.';
+   try {
+    const result = await window.bioEnglishClassroom?.sendSaved(detail, {student, sendNow: true});
+    status.textContent = !result?.joined ? 'Жеке сілтемені ашып, осы браузерде сыныпқа қосыл.'
+     : result.waiting ? 'Жұмыс жіберу кезегінде. Осы бетті ашық ұста.'
+     : 'Жұмыс қабылданды. Кестеде келесі жаңарудан кейін көрінеді.';
+   } catch (_) {
+    status.textContent = 'Журналға жіберу мүмкін болмады. Қайта көр немесе жұмыс файлын жүкте.';
+   } finally {
+    button.disabled = false;
+   }
    return;
   }
   downloadPortfolio(submissionFiles.packageWork(records, submissions), `BioEnglish_${student}_zhumys.json`);
   status.textContent = 'Файл дайын. Оны мұғалімге жібер.';
+ }
+
+ function writtenActivity(record) {
+  return {
+   kind: 'written_saved', ref: record.id, date: record.date, section: record.task.split('/')[0],
+   task: task(record.task)?.title || record.task, result: stageName(record.stage),
+   details: fields.filter(([key]) => record.answer[key]).map(([key, label]) => label + ': ' + record.answer[key]).join('\n'),
+  };
  }
  const points10 = record => {
   const total = classroomRubric.total(record?.rubric10);
@@ -221,6 +256,7 @@
   }
   return `${title('Оқушы портфолиосы','Бастапқы және қорытынды жұмысты қатар көр. Қолдауды, дәлелді жауапты және өз өзгерісіңді талда.')}
    ${localNote()}
+   ${studentSubmissionPanel()}
    ${classroomInbox('portfolio-import')}
    <section class="panel">
     <div class="help-buttons">
@@ -299,7 +335,7 @@
     </section>`);
    }
   }
-  if (route === 'diagnostic' || route === 'portfolio' || route === 'lab' || (route === 'case' && task('case/' + id))) {
+  if (route === 'diagnostic' || route === 'lab' || (route === 'case' && task('case/' + id))) {
    main.insertAdjacentHTML('beforeend', studentSubmissionPanel());
   }
   if (route === 'teacher') {
@@ -340,10 +376,7 @@
     workspace.student = oldStudent;
     return;
    }
-   const result = stageName(record.stage);
-   const details = fields.filter(([name]) => record.answer[name])
-    .map(([name, label]) => label + ': ' + record.answer[name]).join('\n');
-   window.bioEnglishClassroom?.record('written_saved', task(key)?.title || key, result, details);
+   window.bioEnglishClassroom?.sendSaved?.([writtenActivity(record)]);
    form.querySelector('.save-status').textContent = window.bioEnglishClassroom?.student
     ? 'Жауап сақталды. Сынып журналына жіберіледі.'
     : 'Жұмыс портфолиоға сақталды. Мұғалімге арналған файлды жүкте.';
@@ -403,7 +436,7 @@
   }
   if (event.target.id === 'student-submission-form') {
    event.preventDefault();
-   downloadStudentWork(event.target);
+   submitStudentWork(event.target, event.submitter?.value);
   }
  });
 
