@@ -18,7 +18,7 @@
  const points=value=>value===null?'НД':value+'/6';
  function supportPanel(key){const p=preference(key);return `<section class="panel tandem-support"><span class="tag">САҒАН ЛАЙЫҚ ҚОЛДАУ</span><h2>Маған қолдау керек</h2><p>Қиындығыңды таңда. Қолдау сұрау бағаңды автоматты түрде төмендетпейді.</p><div class="support-options">${Object.entries(supportNames).map(([kind,label])=>`<button type="button" class="btn secondary" data-work="help" data-task="${esc(key)}" data-kind="${kind}" aria-controls="support-content-${key.replace('/','-')}">${label}</button>`).join('')}</div><div id="support-content-${key.replace('/','-')}" class="support-content" aria-live="polite"></div><h3>Тапсырманы орындау жолын таңда</h3><p class="note">Мақсат ортақ: дерекпен негізделген шешім ұсыну. Қолдау көлемін өзің өзгерте аласың.</p><div class="support-levels" role="group" aria-label="Қолдау нұсқасы">${Object.entries(levels).map(([level,label])=>`<button type="button" data-work="level" data-task="${esc(key)}" data-level="${level}" aria-pressed="${p.level===level}">${label}</button>`).join('')}</div><div class="level-guidance">${levelGuidance(key)}</div></section>`;}
  function levelGuidance(key){const pref=preference(key),item=task(key);if(pref.level==='independent')return '<p><strong>Дербес қадам:</strong> шартты оқып, шешіміңді дәлелмен түсіндір. Соңында бір шектеу мен ағылшынша қорытынды қос.</p>';if(pref.level==='vocabulary'){const terms=item?.terms||['evidence','compare','limitation','because'];return `<p><strong>Сөздік тірегі:</strong> сөздердің мағынасын қарап, жауабыңда кемінде екеуін қолдан.</p><div class="word-list">${words.filter(w=>terms.includes(w[0])).map(wordCard).join('')}</div>`;}return '<ol class="guided-steps"><li>Сұрақ нені анықтауды сұрайды?</li><li>Екі маңызды деректі немесе ғылыми ұғымды белгіле.</li><li>Деректерді салыстыр немесе байланысты түсіндір.</li><li>Шешіміңді ұсын және себебін ата.</li><li>Бір шектеу мен келесі тексеруді қос.</li><li lang="en">Complete: I suggest … because … However, …</li></ol>';}
- function evidenceForm(key){const draft=workspace.drafts[key]||{},item=task(key);const stage=draft.stage??(item?.steps?'final':'baseline');return `<section class="panel tandem-composer"><span class="tag">ДӘЛЕЛМЕН ЖАУАП БЕР</span><h2>Ойыңды реттеп жаз</h2><p class="note">Жеке мәлімет жазба. Мысалы, оқушы коды ретінде O01 қолдан. Черновик пен сақталған жұмыстар тек осы браузерде қалады.</p><details ${item?.steps||Object.values(draft).some(v=>v)?'open':''}><summary>Жауап парағын ашу</summary><form class="evidence-form" data-task="${esc(key)}"><div class="form-pair"><label>Оқушы коды<input name="student" required pattern="[A-Za-z0-9_\\-]{1,12}" maxlength="12" placeholder="O01" value="${esc(draft.student||workspace.student)}" autocomplete="off"></label><label>Жұмыс кезеңі<select name="stage"><option value="baseline" ${stage!=='final'?'selected':''}>Бастапқы жұмыс</option><option value="final" ${stage==='final'?'selected':''}>Қорытынды жұмыс</option></select></label></div><p class="note">Бір кодты және бір тапсырманы екі кезеңде де қолдан. Әр сақтау жаңа нұсқа жасайды; бұрынғы жұмыстар өшпейді.</p>${fields.map(([name,label,placeholder])=>`<label>${label}<textarea name="${name}" ${name==='claim'?'required':''} maxlength="6000" ${name==='english'?'lang="en"':''} placeholder="${esc(placeholder)}">${esc(draft[name]||'')}</textarea></label>`).join('')}<fieldset class="support-checks"><legend>Осы жұмыста пайдаланған қолдау</legend>${Object.entries(supportNames).map(([kind,label])=>`<label><input type="checkbox" name="usedSupport" value="${kind}" ${(draft.supports||[]).includes(kind)?'checked':''}>${label}</label>`).join('')}</fieldset><p class="note">Қолдау түрлері жұмысқа тіркеледі. Қорытынды жұмыста қолданылған көмекті мұғаліммен бірге нақты белгіле.</p><div class="help-buttons"><button class="btn" type="submit">Портфолиоға сақтау</button><a class="btn secondary" href="#portfolio">Портфолионы ашу</a></div><div class="save-status" role="status"></div></form></details></section>`;}
+ function evidenceForm(key){const draft=workspace.drafts[key]||{},item=task(key);const assigned=window.bioEnglishClassroom?.student;const stage=draft.stage??(item?.steps?'final':'baseline');return `<section class="panel tandem-composer"><span class="tag">ДӘЛЕЛМЕН ЖАУАП БЕР</span><h2>Ойыңды реттеп жаз</h2><p class="note">Жеке мәлімет жазба. Мысалы, оқушы коды ретінде O01 қолдан. Черновик пен сақталған жұмыстар тек осы браузерде қалады.</p><details ${item?.steps||Object.values(draft).some(v=>v)?'open':''}><summary>Жауап парағын ашу</summary><form class="evidence-form" data-task="${esc(key)}"><div class="form-pair"><label>Оқушы коды<input name="student" required pattern="[A-Za-z0-9_\\-]{1,12}" maxlength="12" placeholder="O01" value="${esc(assigned||draft.student||workspace.student)}" ${assigned?'readonly':''} autocomplete="off"></label><label>Жұмыс кезеңі<select name="stage"><option value="baseline" ${stage!=='final'?'selected':''}>Бастапқы жұмыс</option><option value="final" ${stage==='final'?'selected':''}>Қорытынды жұмыс</option></select></label></div><p class="note">Бір кодты және бір тапсырманы екі кезеңде де қолдан. Әр сақтау жаңа нұсқа жасайды; бұрынғы жұмыстар өшпейді.</p>${fields.map(([name,label,placeholder])=>`<label>${label}<textarea name="${name}" ${name==='claim'?'required':''} maxlength="6000" ${name==='english'?'lang="en"':''} placeholder="${esc(placeholder)}">${esc(draft[name]||'')}</textarea></label>`).join('')}<fieldset class="support-checks"><legend>Осы жұмыста пайдаланған қолдау</legend>${Object.entries(supportNames).map(([kind,label])=>`<label><input type="checkbox" name="usedSupport" value="${kind}" ${(draft.supports||[]).includes(kind)?'checked':''}>${label}</label>`).join('')}</fieldset><p class="note">Қолдау түрлері жұмысқа тіркеледі. Қорытынды жұмыста қолданылған көмекті мұғаліммен бірге нақты белгіле.</p><div class="help-buttons"><button class="btn" type="submit">Портфолиоға сақтау</button><a class="btn secondary" href="#portfolio">Портфолионы ашу</a></div><div class="save-status" role="status"></div></form></details></section>`;}
  function helpContent(key,kind){const item=task(key);if(kind==='concept')return `<h3>Ұғымдық қолдау</h3><p>${esc(item?.kk||'Дерек — қорытындыны негіздейтін ақпарат. Салыстыру үшін өлшем бірлігі мен бақылау шарттарын ескер. Бір жағдайдағы нәтиже барлық жағдайға дәлел болмайды.')}</p><p>Биологпен бірге негізгі байланысты сызбамен түсіндіріп көр.</p>`;if(kind==='language')return '<h3>Ағылшынша сөйлем тіректері</h3><p lang="en">The data show …<br>I suggest … because …<br>Compared with …<br>However, these results are limited to …<br>We could test …</p><p>Алдымен ойыңды өзіңе ыңғайлы тілде ретте, содан кейін ағылшынша қысқа қорытынды құрастыр.</p>';return '<h3>Деректі талдау сұрақтары</h3><ol><li>Кесте немесе мәтін нені көрсетеді?</li><li>Өлшем бірлігі мен уақыт аралығы бірдей ме?</li><li>Қай екі мәнді салыстыра аласың?</li><li>Айырма неше бірлік немесе пайыздық тармақ?</li><li>Осы дерек қандай қорытындыға жеткіліксіз?</li></ol>';}
  function renderTools(key){return `<div class="tandem-tools" data-task="${esc(key)}">${supportPanel(key)}${evidenceForm(key)}</div>`;}
  const previousLesson=lesson;lesson=function(id){const html=previousLesson(id);return html+(lessonTab==='read'&&task('lesson/'+id)?renderTools('lesson/'+id):'');};
@@ -37,7 +37,7 @@
  };
  const previousTeacher=teacher;teacher=function(){return previousTeacher()+`<section class="panel teamwork-entry"><h2>Ортақ бағалау және портфолио</h2><p>Екі мұғалім жазбаша жауапты бес дескриптор бойынша бағалап, 10 балдық нәтижені портфолиодан қарайды.</p><div class="help-buttons"><a href="#assessment" class="btn">Ортақ бағалауды ашу</a><a href="#portfolio" class="btn secondary">Оқушы портфолиосы</a></div></section>`;};
  menu.push(['portfolio','book','Портфолио'],['assessment','teacher','Ортақ бағалау']);
- function localNote(){return '<div class="help-box"><strong>Осы құрылғыдағы жұмыс кеңістігі</strong><p>Сынып деректері серверге жіберілмейді және құрылғылар арасында автоматты синхрондалмайды. Екі мұғалім бір браузерде бағалай алады немесе JSON файлын бір-біріне бере алады. Тек оқушы кодтарын пайдалан.</p></div>';}
+ function localNote(){return '<div class="help-box"><strong>Осы құрылғыдағы жұмыс кеңістігі</strong><p>Бұл бөлімде браузерде сақталған және файлмен қосылған жұмыстар көрсетіледі. Сыныпқа қосылған оқушылардың әрекеттері автоматты журналда көрінеді.</p></div>';}
  let filterCode='';
  function filterForm(records=workspace.records){const codes=[...new Set(records.map(r=>r.student))].sort();return `<form id="portfolio-filter" class="portfolio-filter"><label>Оқушы бойынша сүзгі<select name="student"><option value="">Барлық кодтар</option>${codes.map(code=>`<option value="${esc(code)}" ${filterCode===code?'selected':''}>${esc(code)}</option>`).join('')}</select></label><button class="btn secondary">Көрсету</button></form>`;}
  const formattedDate = date => new Date(date).toLocaleString('kk-KZ');
@@ -72,17 +72,18 @@
   </section>`;
  }
 
- function classroomInbox() {
+ function classroomInbox(inputId = 'classroom-import') {
+  const statusId = inputId === 'portfolio-import' ? 'import-status' : 'classroom-import-status';
   const received = [...workspace.submissions, ...workspace.records];
   const ordered = received.filter(meetsFilter).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   return `<section class="panel classwork-panel" id="classroom-inbox">
    <h2>Оқушылардың жұмыстары</h2>
    <p>Оқушылар жіберген BioEnglish JSON файлдарын осы жерге қосыңыз. Жұмыстар осы браузерде сақталады.</p>
    <div class="help-buttons">
-    <label class="btn file-button">Жұмыс файлдарын қосу<input id="classroom-import" type="file" accept="application/json,.json" multiple></label>
+    <label class="btn file-button">Жұмыс файлдарын қосу<input id="${inputId}" type="file" accept="application/json,.json" multiple></label>
     ${received.length ? '<button class="btn secondary" data-work="classroom-export">Сынып жұмыстарының көшірмесін жүктеу</button>' : ''}
    </div>
-   <div id="classroom-import-status" role="status"></div>
+   <div id="${statusId}" role="status"></div>
    ${received.length ? filterForm(received) + ordered.map(classroomEntry).join('') : '<p class="empty">Әзірге жұмыс қосылған жоқ.</p>'}
   </section>`;
  }
@@ -220,14 +221,13 @@
   }
   return `${title('Оқушы портфолиосы','Бастапқы және қорытынды жұмысты қатар көр. Қолдауды, дәлелді жауапты және өз өзгерісіңді талда.')}
    ${localNote()}
-   <section class="panel">${filterForm()}
+   ${classroomInbox('portfolio-import')}
+   <section class="panel">
     <div class="help-buttons">
      <button class="btn" data-work="export">Портфолионы JSON жүктеу</button>
-     <label class="btn secondary file-button">JSON файлдан қосу<input id="portfolio-import" type="file" accept="application/json,.json"></label>
      <button class="btn secondary" data-work="print">Басып шығару</button>
     </div>
     <p class="note">JSON файл жауаптар мен мұғалім бағаларын қамтиды. Оны тек тиісті мұғаліммен бөліс. Құжаттар оқушы аты-жөнінсіз жүргізіледі.</p>
-    <div id="import-status" role="status"></div>
    </section>
    ${groups.size ? [...groups.values()].map(portfolioGroup).join('') : '<section class="panel empty"><h2>Портфолио әзірге бос</h2><p>Кез келген сабақтағы немесе кейстегі «Дәлелмен жауап бер» парағын толтырып, жұмысты сақта.</p><a class="btn" href="#lessons">Сабақты таңдау</a></section>'}`;
  }
@@ -340,7 +340,13 @@
     workspace.student = oldStudent;
     return;
    }
-   form.querySelector('.save-status').textContent = 'Жұмыс портфолиоға сақталды. Мұғалімге арналған файлды жүкте.';
+   const result = stageName(record.stage);
+   const details = fields.filter(([name]) => record.answer[name])
+    .map(([name, label]) => label + ': ' + record.answer[name]).join('\n');
+   window.bioEnglishClassroom?.record('written_saved', task(key)?.title || key, result, details);
+   form.querySelector('.save-status').textContent = window.bioEnglishClassroom?.student
+    ? 'Жауап сақталды. Сынып журналына жіберіледі.'
+    : 'Жұмыс портфолиоға сақталды. Мұғалімге арналған файлды жүкте.';
    const caseItem = key.startsWith('case/') ? task(key) : null;
    if (caseItem?.steps && record.stage === 'final' && !$('#main [data-action="case-model"]')) {
     form.querySelector('.help-buttons').insertAdjacentHTML('beforeend', `<button class="btn secondary" type="button" data-action="case-model" data-id="${esc(caseItem.id)}">Жауабымды салыстыру</button>`);
@@ -451,6 +457,7 @@
      report('Жұмыстарды сақтау мүмкін болмады. Файлдарды сақтап қойыңыз.');
      return;
     }
+    filterCode = '';
     render();
    }
    const skipped = files.length - incoming.length;

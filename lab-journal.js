@@ -44,6 +44,8 @@ const labJournal = (() => {
     save();
     refresh();
     document.dispatchEvent(new Event('bioenglish-lab-result'));
+    const evidence = answers.map(({question, selected}) => question + ' → ' + selected).join('\n');
+    window.bioEnglishClassroom?.record('lab_result', activityTitle(task), correct + '/' + total, evidence);
   }
 
   function navigation() {

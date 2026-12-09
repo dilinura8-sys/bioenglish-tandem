@@ -331,6 +331,8 @@ document.addEventListener('submit', event => {
   state.topicQuizzes[id] = {last: score, best: Math.max(score, previous?.best || 0)};
   state.attempts.push({date: new Date().toISOString(), name: lessons.find(item => item.id === id).title, result: score + '/5'});
   const saved = save();
+  const responses = quiz.map(({prompt, options}, i) => prompt + ' → ' + options[Number(selections[i])]);
+  window.bioEnglishClassroom?.record('quiz_result', lessons.find(item => item.id === id).title, score + '/5', responses.join('\n'));
   $('#topic-quiz-progress').innerHTML = studyQuizProgress(state.topicQuizzes[id]);
   $('#topic-quiz-result').innerHTML = `<strong>${score}/5</strong> <span>${saved ? 'Нәтиже сақталды.' : 'Нәтижені сақтау мүмкін болмады.'}</span>`;
  } else if (form.id === 'speaking-draft') {
@@ -339,7 +341,10 @@ document.addEventListener('submit', event => {
   state.speakingDrafts ??= {};
   if (!text) delete state.speakingDrafts[form.dataset.lesson];
   else state.speakingDrafts[form.dataset.lesson] = text;
-  $('#speaking-draft-status').textContent = save() ? 'Мәтін осы браузерде сақталды.' : 'Мәтінді сақтау мүмкін болмады.';
+  const saved = save();
+  if (text) window.bioEnglishClassroom?.record('speaking_saved',
+   lessons.find(item => item.id === form.dataset.lesson)?.title || '', '', text);
+  $('#speaking-draft-status').textContent = saved ? 'Мәтін осы браузерде сақталды.' : 'Мәтінді сақтау мүмкін болмады.';
  }
 });
 
