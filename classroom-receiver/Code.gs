@@ -11,6 +11,11 @@ const QUEUE_PREFIX = 'BIO_QUEUE_';
 const CHUNK_SIZE = 7500;
 const QUEUE_BUDGET = 390000;
 const SYNC_BATCH = 100;
+const TEACHER_ACCESS = 'BIO_TACCESS_';
+const TEACHER_QUERY = 'BIO_TQUERY_';
+const TEACHER_TOKEN = /^TV-[0-9a-f]{64}$/;
+const TEACHER_SESSION_MS = 8 * 60 * 60 * 1000;
+const TEACHER_QUERY_TTL = 180;
 const EVENT_LABELS = Object.freeze({
   open: 'Бетті ашты',
   lesson_complete: 'Тақырыпты оқып аяқтады',
@@ -30,13 +35,54 @@ const EVENT_LABELS = Object.freeze({
   display: 'Қолжетімділік баптауын өзгертті',
   reading: 'Мәтінді тыңдады',
 });
+const SUBMITTED_WORK = new Set([
+  EVENT_LABELS.diagnostic_result, EVENT_LABELS.quiz_result, EVENT_LABELS.lab_result,
+  EVENT_LABELS.written_saved, EVENT_LABELS.legacy_case, EVENT_LABELS.speaking_saved,
+]);
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('BioEnglish Tandem')
     .addItem('Журналды дайындау', 'prepareClassroom')
     .addItem('Оқушы сілтемелерін жасау', 'createStudentLinks')
     .addItem('Журналды жаңарту', 'syncClassroomJournal')
+    .addSeparator()
+    .addItem('Сайтқа кіруді растау', 'approveTeacherSite')
     .addToUi();
+}
+
+function approveTeacherSite() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  if (!book?.getSheetByName(LOG)) throw new Error('Бұл пәрменді сынып журналынан ашыңыз.');
+  const ui = SpreadsheetApp.getUi();
+  const answer = ui.prompt('Сайтқа кіруді растау',
+    'Өзіңіз ашқан BioEnglish Tandem сайтындағы «Оқушы жауаптары» бөлімінен көшірілген растау кодын енгізіңіз.',
+    ui.ButtonSet.OK_CANCEL);
+  if (answer.getSelectedButton() !== ui.Button.OK) return;
+  const key = answer.getResponseText().trim();
+  if (!TEACHER_TOKEN.test(key)) {
+    ui.alert('Растау коды қате. Сайттағы кодты толық көшіріңіз.');
+    return;
+  }
+
+  const properties = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const now = Date.now();
+    const stored = properties.getProperties();
+    const sessions = Object.keys(stored).filter(name => name.startsWith(TEACHER_ACCESS))
+      .sort((a, b) => Number(stored[b]) - Number(stored[a]));
+    for (const name of sessions) {
+      if (Number(stored[name]) <= now) properties.deleteProperty(name);
+    }
+    for (const name of sessions.filter(name => Number(stored[name]) > now).slice(11)) {
+      properties.deleteProperty(name);
+    }
+    properties.setProperty(TEACHER_ACCESS + tokenHash_(key), String(now + TEACHER_SESSION_MS));
+  } finally {
+    lock.releaseLock();
+  }
+  ui.alert('Осы браузерге 8 сағатқа рұқсат берілді. Сайтқа оралып, «Жауаптарды ашу» батырмасын басыңыз.');
 }
 
 function prepareClassroom() {
@@ -116,9 +162,11 @@ function doPost(request) {
   let body;
   try { body = JSON.parse(input); }
   catch (_) { return json_({ok: false, reason: 'payload'}); }
-  if (!body || body.protocol !== 1 || typeof body.key !== 'string' || !/^[0-9a-f]{64}$/.test(body.key)) {
+  if (!body || body.protocol !== 1 || typeof body.key !== 'string') {
     return json_({ok: false, reason: 'membership'});
   }
+  if (body.operation === 'teacher-read' || body.operation === 'teacher-close') return teacherRead_(body);
+  if (!/^[0-9a-f]{64}$/.test(body.key)) return json_({ok: false, reason: 'membership'});
   if (body.operation !== 'join' && body.operation !== 'append') return json_({ok: false, reason: 'payload'});
 
   const properties = PropertiesService.getScriptProperties();
@@ -170,6 +218,88 @@ function doPost(request) {
   }
 }
 
+function teacherRead_(body) {
+  if (!TEACHER_TOKEN.test(body.key)) return json_({ok: false, reason: 'teacher-access'});
+  const properties = PropertiesService.getScriptProperties();
+  const access = TEACHER_ACCESS + tokenHash_(body.key);
+  if (!(Number(properties.getProperty(access)) > Date.now())) {
+    return json_({ok: false, reason: 'teacher-access'});
+  }
+  if (body.operation === 'teacher-close') {
+    properties.deleteProperty(access);
+    return json_({ok: true});
+  }
+  const {student, before, requestId} = body;
+  if (typeof student !== 'string' || !/^[A-Za-z0-9_-]{0,12}$/.test(student)
+    || !Number.isInteger(before) || before < 0 || before > 10000000
+    || typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/.test(requestId)) {
+    return json_({ok: false, reason: 'payload'});
+  }
+
+  const query = TEACHER_QUERY + tokenHash_(JSON.stringify([body.key, student, before, requestId]));
+  const cache = CacheService.getScriptCache();
+  const count = Number(cache.get(query));
+  if (count > 0) {
+    const names = Array.from({length: count}, (_, index) => query + ':' + index);
+    const cached = cache.getAll(names);
+    if (names.every(name => cached[name])) {
+      const bytes = Utilities.newBlob(Utilities.base64Decode(names.map(name => cached[name]).join('')), 'application/gzip');
+      const response = Utilities.ungzip(bytes).getDataAsString('UTF-8');
+      return json_({ok: true, ...JSON.parse(response)});
+    }
+  }
+
+  if (properties.getProperty(query)) return json_({ok: true, waiting: true});
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return json_({ok: true, waiting: true});
+  try {
+    const stored = properties.getProperties();
+    if (!(Number(stored[access]) > Date.now())) return json_({ok: false, reason: 'teacher-access'});
+    const queued = Object.keys(stored).filter(name => name.startsWith(TEACHER_QUERY));
+    if (!stored[query] && queued.length < 12) {
+      properties.setProperty(query, JSON.stringify({student, before, at: Date.now(), access}));
+    }
+    return json_({ok: true, waiting: true});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function respondToTeacherQueries_(log, properties, stored) {
+  const queued = Object.keys(stored).filter(name => name.startsWith(TEACHER_QUERY)).slice(0, 4);
+  if (!queued.length) return;
+  const cache = CacheService.getScriptCache();
+  const now = Date.now();
+  for (const query of queued) {
+    const {student, before, at, access} = JSON.parse(stored[query]);
+    if (now - at <= TEACHER_QUERY_TTL * 1000 && Number(stored[access]) > now) {
+      const response = readTeacherPage_(log, student, before);
+      const bytes = Utilities.gzip(Utilities.newBlob(JSON.stringify(response), 'application/json')).getBytes();
+      const chunks = Utilities.base64Encode(bytes).match(/.{1,65000}/g);
+      const values = {[query]: String(chunks.length)};
+      chunks.forEach((chunk, i) => { values[query + ':' + i] = chunk; });
+      cache.putAll(values, TEACHER_QUERY_TTL);
+    }
+    properties.deleteProperty(query);
+  }
+}
+
+function readTeacherPage_(log, student, before) {
+  const end = before ? Math.min(before - 1, log.getLastRow()) : log.getLastRow();
+  if (end < 2) return {rows: [], next: 0};
+  const start = Math.max(2, end - 299);
+  const values = log.getRange(start, 1, end - start + 1, 9).getDisplayValues();
+  const rows = [];
+  for (let index = values.length - 1; index >= 0; index--) {
+    const [received, className, code, kind, section, task, score, answer, completed] = values[index];
+    if (SUBMITTED_WORK.has(kind) && (!student || code.toUpperCase() === student.toUpperCase())) {
+      rows.push({received, className, student: code, kind, section, task, score, answer, completed});
+      if (rows.length === 12) return {rows, next: start + index > 2 ? start + index : 0};
+    }
+  }
+  return {rows, next: start > 2 ? start : 0};
+}
+
 // A time-driven trigger runs this bound function in the teacher's workbook.
 function syncClassroomJournal() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
@@ -184,48 +314,53 @@ function syncClassroomJournal() {
     const properties = PropertiesService.getScriptProperties();
     const stored = properties.getProperties();
     syncRoster_(properties, stored, roster);
-    const pending = Object.keys(stored)
-      .filter(name => name.startsWith(QUEUE_PREFIX) && !name.includes(':'))
-      .sort((a, b) => stored[a].localeCompare(stored[b]))
-      .slice(0, SYNC_BATCH);
-    if (!pending.length) return;
-
-    const last = log.getLastRow();
-    const known = new Set();
-    if (last > 1) {
-      const ids = pending.map(name => name.slice(QUEUE_PREFIX.length));
-      const hits = log.getRange(2, 10, last - 1, 1)
-        .createTextFinder('^(' + ids.join('|') + ')$').useRegularExpression(true).findAll();
-      for (const cell of hits) known.add(cell.getDisplayValue());
-    }
-    const rows = [];
-    const delivered = [];
-    for (const name of pending) {
-      const [received, count] = stored[name].split(':').map(Number);
-      const parts = Array.from({length: count}, (_, index) => name + ':' + index);
-      if (!known.has(name.slice(QUEUE_PREFIX.length))) {
-        const packed = parts.map(part => stored[part]).join('');
-        const bytes = Utilities.newBlob(Utilities.base64Decode(packed), 'application/gzip');
-        const {member, event} = JSON.parse(Utilities.ungzip(bytes).getDataAsString('UTF-8'));
-        rows.push([
-          timestamp_(new Date(received)), safeCell_(member.className), safeCell_(member.student), EVENT_LABELS[event.kind],
-          safeCell_(event.section), safeCell_(event.task), safeCell_(event.result),
-          safeCell_(event.details), timestamp_(new Date(event.at)), event.id,
-        ]);
-      }
-      delivered.push(...parts, name);
-    }
-    if (rows.length) {
-      if (last + rows.length > log.getMaxRows()) {
-        log.insertRowsAfter(log.getMaxRows(), Math.max(1000, rows.length));
-      }
-      log.getRange(last + 1, 1, rows.length, 10).setValues(rows);
-      SpreadsheetApp.flush();
-    }
-    for (const name of delivered) properties.deleteProperty(name);
+    writeClassroomActivities_(log, properties, stored);
+    respondToTeacherQueries_(log, properties, stored);
   } finally {
     lock.releaseLock();
   }
+}
+
+function writeClassroomActivities_(log, properties, stored) {
+  const pending = Object.keys(stored)
+    .filter(name => name.startsWith(QUEUE_PREFIX) && !name.includes(':'))
+    .sort((a, b) => stored[a].localeCompare(stored[b]))
+    .slice(0, SYNC_BATCH);
+  if (!pending.length) return;
+
+  const last = log.getLastRow();
+  const known = new Set();
+  if (last > 1) {
+    const ids = pending.map(name => name.slice(QUEUE_PREFIX.length));
+    const hits = log.getRange(2, 10, last - 1, 1)
+      .createTextFinder('^(' + ids.join('|') + ')$').useRegularExpression(true).findAll();
+    for (const cell of hits) known.add(cell.getDisplayValue());
+  }
+  const rows = [];
+  const delivered = [];
+  for (const name of pending) {
+    const [received, count] = stored[name].split(':').map(Number);
+    const parts = Array.from({length: count}, (_, index) => name + ':' + index);
+    if (!known.has(name.slice(QUEUE_PREFIX.length))) {
+      const packed = parts.map(part => stored[part]).join('');
+      const bytes = Utilities.newBlob(Utilities.base64Decode(packed), 'application/gzip');
+      const {member, event} = JSON.parse(Utilities.ungzip(bytes).getDataAsString('UTF-8'));
+      rows.push([
+        timestamp_(new Date(received)), safeCell_(member.className), safeCell_(member.student), EVENT_LABELS[event.kind],
+        safeCell_(event.section), safeCell_(event.task), safeCell_(event.result),
+        safeCell_(event.details), timestamp_(new Date(event.at)), event.id,
+      ]);
+    }
+    delivered.push(...parts, name);
+  }
+  if (rows.length) {
+    if (last + rows.length > log.getMaxRows()) {
+      log.insertRowsAfter(log.getMaxRows(), Math.max(1000, rows.length));
+    }
+    log.getRange(last + 1, 1, rows.length, 10).setValues(rows);
+    SpreadsheetApp.flush();
+  }
+  for (const name of delivered) properties.deleteProperty(name);
 }
 
 function syncRoster_(properties, stored, roster) {
