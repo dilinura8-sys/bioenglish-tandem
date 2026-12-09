@@ -1,8 +1,16 @@
+/** @OnlyCurrentDoc */
+
 const SITE = 'https://dilinura8-sys.github.io/bioenglish-tandem/';
-const SHEET_ID = 'BIOENGLISH_SPREADSHEET_ID';
 const LOG = 'Оқу әрекеттері';
 const ROSTER = 'Оқушы кодтары';
 const ACTIVE = 'Белсенді';
+const READY = 'BIO_READY';
+const MEMBER_PREFIX = 'BIO_MEMBER_';
+const QUEUE_PREFIX = 'BIO_QUEUE_';
+// Script properties allow 9 KB per value and 500 KB per store.
+const CHUNK_SIZE = 7500;
+const QUEUE_BUDGET = 390000;
+const SYNC_BATCH = 100;
 const EVENT_LABELS = Object.freeze({
   open: 'Бетті ашты',
   lesson_complete: 'Тақырыпты оқып аяқтады',
@@ -27,6 +35,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('BioEnglish Tandem')
     .addItem('Журналды дайындау', 'prepareClassroom')
     .addItem('Оқушы сілтемелерін жасау', 'createStudentLinks')
+    .addItem('Журналды жаңарту', 'syncClassroomJournal')
     .addToUi();
 }
 
@@ -44,8 +53,8 @@ function prepareClassroom() {
   roster.hideColumns(5);
   roster.getRange('B2').setNote('Мысалы: O01. Бір сыныптағы әр оқушыға жеке код беріңіз.');
   roster.getRange('D2').setNote('Сілтемені тоқтату үшін күйін «Тоқтатылды» деп өзгертіңіз.');
-  PropertiesService.getScriptProperties().setProperty(SHEET_ID, book.getId());
-  onOpen();
+  SpreadsheetApp.flush();
+  syncClassroomJournal();
 }
 
 function setUpSheet_(book, name, headers, widths) {
@@ -73,7 +82,7 @@ function createStudentLinks() {
   const range = roster.getRange(2, 1, roster.getLastRow() - 1, 5);
   const values = range.getDisplayValues();
   const used = new Set();
-  let added = 0;
+  const invitations = [];
   for (let i = 0; i < values.length; i++) {
     const [rawClass, rawStudent, link, status, hash] = values[i];
     const className = rawClass.trim();
@@ -85,19 +94,16 @@ function createStudentLinks() {
     const identity = className + ':' + student.toUpperCase();
     if (used.has(identity)) throw new Error('Бір сыныптағы код қайталанған. Жол: ' + (i + 2));
     used.add(identity);
-    if (hash) continue;
-    if (link || status === 'Тоқтатылды') continue;
+    if (hash || link || status === 'Тоқтатылды') continue;
     const key = [Utilities.getUuid(), Utilities.getUuid()].join('').replace(/-/g, '');
-    values[i] = [className, student, SITE + '?v=classroom1#join/' + key, ACTIVE, tokenHash_(key)];
-    added++;
+    invitations.push({row: i + 2, values: [SITE + '?v=classroom-live1#join/' + key, ACTIVE, tokenHash_(key)]});
   }
-  for (let i = 0; i < values.length; i++) {
-    const [, , link, status, hash] = values[i];
-    if (hash && !roster.getRange(i + 2, 5).getDisplayValue()) {
-      roster.getRange(i + 2, 3, 1, 3).setValues([[link, status, hash]]);
-    }
+  for (const invitation of invitations) {
+    roster.getRange(invitation.row, 3, 1, 3).setValues([invitation.values]);
   }
-  SpreadsheetApp.getUi().alert('Жаңа жеке сілтемелер саны: ' + added);
+  SpreadsheetApp.flush();
+  syncClassroomJournal();
+  SpreadsheetApp.getUi().alert('Жаңа жеке сілтемелер саны: ' + invitations.length);
 }
 
 function doGet() {
@@ -115,58 +121,129 @@ function doPost(request) {
   }
   if (body.operation !== 'join' && body.operation !== 'append') return json_({ok: false, reason: 'payload'});
 
-  const id = PropertiesService.getScriptProperties().getProperty(SHEET_ID);
-  if (!id) return json_({ok: false, reason: 'unconfigured'});
-  let lock;
+  const properties = PropertiesService.getScriptProperties();
+  const membership = MEMBER_PREFIX + tokenHash_(body.key);
+  if (!properties.getProperty(READY)) return json_({ok: false, reason: 'unconfigured'});
+  const registration = properties.getProperty(membership);
+  if (!registration) return json_({ok: false, reason: 'membership'});
+  if (body.operation === 'join') return json_({ok: true, ...JSON.parse(registration)});
+  if (!Array.isArray(body.events) || !body.events.length || body.events.length > 12) {
+    return json_({ok: false, reason: 'payload'});
+  }
+  const events = body.events.map(activity_);
+  if (events.some(event => !event)) return json_({ok: false, reason: 'payload'});
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return json_({ok: false, reason: 'retry'});
   try {
-    const book = SpreadsheetApp.openById(id);
-    const member = memberForKey_(book, body.key);
-    if (!member) return json_({ok: false, reason: 'membership'});
-    if (body.operation === 'join') return json_({ok: true, ...member});
-
-    if (!Array.isArray(body.events) || !body.events.length || body.events.length > 12) {
-      return json_({ok: false, reason: 'payload'});
-    }
-    const events = body.events.map(activity_);
-    if (events.some(event => !event)) return json_({ok: false, reason: 'payload'});
-
-    lock = LockService.getScriptLock();
-    if (!lock.tryLock(5000)) {
-      lock = null;
-      return json_({ok: false, reason: 'retry'});
-    }
-    const sheet = book.getSheetByName(LOG);
-    const ids = [...new Set(events.map(event => event.id))];
-    const known = new Set();
-    const last = sheet.getLastRow();
-    if (last > 1) {
-      const hits = sheet.getRange(2, 10, last - 1, 1)
-        .createTextFinder('^(' + ids.join('|') + ')$').useRegularExpression(true).findAll();
-      for (const cell of hits) known.add(cell.getDisplayValue());
-    }
-    const acceptedAt = timestamp_(new Date());
-    const rows = [];
+    const stored = properties.getProperties();
+    if (!stored[membership]) return json_({ok: false, reason: 'membership'});
+    const member = JSON.parse(stored[membership]);
+    let occupied = Object.keys(stored).reduce((size, name) => {
+      const bytes = name.startsWith(MEMBER_PREFIX) ? stored[name].length * 3 : stored[name].length;
+      return size + name.length + bytes;
+    }, 0);
+    const additions = {};
+    const accepted = new Set();
+    const received = Date.now();
     for (const event of events) {
-      if (known.has(event.id)) continue;
-      known.add(event.id);
-      rows.push([
-        acceptedAt, safeCell_(member.className), safeCell_(member.student), EVENT_LABELS[event.kind],
-        safeCell_(event.section), safeCell_(event.task), safeCell_(event.result),
-        safeCell_(event.details), timestamp_(new Date(event.at)), event.id,
-      ]);
-    }
-    if (rows.length) {
-      if (last + rows.length > sheet.getMaxRows()) {
-        sheet.insertRowsAfter(sheet.getMaxRows(), Math.max(1000, rows.length));
+      const name = QUEUE_PREFIX + event.id;
+      if (!stored[name] && !additions[name]) {
+        const data = Utilities.newBlob(JSON.stringify({member, event}), 'application/json');
+        const packed = Utilities.base64Encode(Utilities.gzip(data).getBytes());
+        const chunks = packed.match(new RegExp('.{1,' + CHUNK_SIZE + '}', 'g'));
+        const marker = received + ':' + chunks.length;
+        const size = name.length + marker.length + packed.length + chunks.length * (name.length + 4);
+        if (occupied + size > QUEUE_BUDGET) break;
+        occupied += size;
+        additions[name] = marker;
+        chunks.forEach((chunk, index) => { additions[name + ':' + index] = chunk; });
       }
-      sheet.getRange(last + 1, 1, rows.length, 10).setValues(rows);
-      SpreadsheetApp.flush();
+      accepted.add(event.id);
     }
-    return json_({ok: true, accepted: ids});
+    if (Object.keys(additions).length) properties.setProperties(additions);
+    return json_(accepted.size ? {ok: true, accepted: [...accepted]} : {ok: false, reason: 'retry'});
   } catch (_) {
     return json_({ok: false, reason: 'retry'});
   } finally {
-    if (lock) lock.releaseLock();
+    lock.releaseLock();
+  }
+}
+
+// A time-driven trigger runs this bound function in the teacher's workbook.
+function syncClassroomJournal() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  if (!book) throw new Error('Бұл функция журналға байланған скриптте орындалады.');
+  const roster = book.getSheetByName(ROSTER);
+  const log = book.getSheetByName(LOG);
+  if (!roster || !log) throw new Error('Алдымен журналды дайындаңыз.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const stored = properties.getProperties();
+    syncRoster_(properties, stored, roster);
+    const pending = Object.keys(stored)
+      .filter(name => name.startsWith(QUEUE_PREFIX) && !name.includes(':'))
+      .sort((a, b) => stored[a].localeCompare(stored[b]))
+      .slice(0, SYNC_BATCH);
+    if (!pending.length) return;
+
+    const last = log.getLastRow();
+    const known = new Set();
+    if (last > 1) {
+      const ids = pending.map(name => name.slice(QUEUE_PREFIX.length));
+      const hits = log.getRange(2, 10, last - 1, 1)
+        .createTextFinder('^(' + ids.join('|') + ')$').useRegularExpression(true).findAll();
+      for (const cell of hits) known.add(cell.getDisplayValue());
+    }
+    const rows = [];
+    const delivered = [];
+    for (const name of pending) {
+      const [received, count] = stored[name].split(':').map(Number);
+      const parts = Array.from({length: count}, (_, index) => name + ':' + index);
+      if (!known.has(name.slice(QUEUE_PREFIX.length))) {
+        const packed = parts.map(part => stored[part]).join('');
+        const bytes = Utilities.newBlob(Utilities.base64Decode(packed), 'application/gzip');
+        const {member, event} = JSON.parse(Utilities.ungzip(bytes).getDataAsString('UTF-8'));
+        rows.push([
+          timestamp_(new Date(received)), safeCell_(member.className), safeCell_(member.student), EVENT_LABELS[event.kind],
+          safeCell_(event.section), safeCell_(event.task), safeCell_(event.result),
+          safeCell_(event.details), timestamp_(new Date(event.at)), event.id,
+        ]);
+      }
+      delivered.push(...parts, name);
+    }
+    if (rows.length) {
+      if (last + rows.length > log.getMaxRows()) {
+        log.insertRowsAfter(log.getMaxRows(), Math.max(1000, rows.length));
+      }
+      log.getRange(last + 1, 1, rows.length, 10).setValues(rows);
+      SpreadsheetApp.flush();
+    }
+    for (const name of delivered) properties.deleteProperty(name);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncRoster_(properties, stored, roster) {
+  const last = roster.getLastRow();
+  const values = last > 1 ? roster.getRange(2, 1, last - 1, 5).getDisplayValues() : [];
+  const active = {[READY]: '1'};
+  for (const [rawClass, rawStudent, , status, hash] of values) {
+    const className = rawClass.trim();
+    const student = rawStudent.trim();
+    if (status === ACTIVE && className && className.length <= 32
+      && /^[a-zA-Z0-9_-]{1,12}$/.test(student) && /^[a-zA-Z0-9_-]{43}$/.test(hash)) {
+      active[MEMBER_PREFIX + hash] = JSON.stringify({className, student});
+    }
+  }
+  const changes = Object.fromEntries(Object.entries(active).filter(([name, value]) => stored[name] !== value));
+  if (Object.keys(changes).length) properties.setProperties(changes);
+  for (const name of Object.keys(stored)) {
+    if (name.startsWith(MEMBER_PREFIX) && !active[name]) properties.deleteProperty(name);
   }
 }
 
@@ -179,19 +256,8 @@ function activity_(event) {
     || typeof event.task !== 'string' || event.task.length > 220
     || typeof event.result !== 'string' || event.result.length > 180
     || typeof event.details !== 'string' || event.details.length > 42000) return null;
-  return event;
-}
-
-function memberForKey_(book, key) {
-  const roster = book.getSheetByName(ROSTER);
-  if (!roster || roster.getLastRow() < 2) return null;
-  const match = roster.getRange(2, 5, roster.getLastRow() - 1, 1)
-    .createTextFinder(tokenHash_(key)).matchEntireCell(true).findNext();
-  if (!match) return null;
-  const [className, student, , status] = roster.getRange(match.getRow(), 1, 1, 4).getDisplayValues()[0];
-  return className && /^[a-zA-Z0-9_-]{1,12}$/.test(student) && status === ACTIVE
-    ? {className, student}
-    : null;
+  const {id, kind, at, section, task, result, details} = event;
+  return {id, kind, at, section, task, result, details};
 }
 
 function tokenHash_(key) {
