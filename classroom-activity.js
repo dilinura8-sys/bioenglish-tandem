@@ -257,7 +257,10 @@
     return `<section class="panel classwork-panel" id="classroom-live">
       <h2>Автоматты сынып журналы</h2>
       <p>Жеке сілтемемен қосылған оқушылардың оқу әрекеттері Google Sheets журналына ретімен түседі.</p>
-      <a class="btn" href="${esc(journal)}" target="_blank" rel="noopener noreferrer">Google Sheets журналын ашу</a>
+      <div class="help-buttons">
+        <a class="btn" href="#teacher-answers">Оқушы жауаптарын сайтта ашу</a>
+        <a class="btn secondary" href="${esc(journal)}" target="_blank" rel="noopener noreferrer">Google Sheets журналын ашу</a>
+      </div>
     </section>`;
   }
 
@@ -344,7 +347,11 @@
   window.addEventListener('hashchange', recordPage);
   window.addEventListener('online', () => flush());
   window.addEventListener('pagehide', () => flush(true));
-  window.bioEnglishClassroom = {record, sendSaved, get student() { return endpoint ? getMember()?.student : null; }};
+  window.bioEnglishClassroom = {
+    record, sendSaved, get student() { return endpoint ? getMember()?.student : null; },
+    get journal() { return endpoint && journal; },
+    teacherRequest: body => request(JSON.stringify(body)),
+  };
   render();
   recordPage();
   if (endpoint) flush();

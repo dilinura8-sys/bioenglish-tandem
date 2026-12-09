@@ -9,6 +9,9 @@
 .classwork-entry summary{cursor:pointer;line-height:1.5}
 .classwork-entry li p{margin-block:5px}
 .classwork-entry li{margin-block:12px}
+.teacher-view-code{width:min(100%,44rem);padding:.65rem;border:1px solid #b5cabc;border-radius:8px;color:#243d34;background:#fff;font-family:monospace}
+.teacher-view-answer{white-space:pre-wrap;overflow-wrap:anywhere}
+.contrast .teacher-view-code{background:#111;color:#fff;border-color:#fff}
 .classwork-panel [role=status]{font-weight:650;line-height:1.5}
 .contrast .classwork-form>input{background:#111;color:#fff;border-color:#fff}
 .contrast .classwork-entry{border-color:#fff}
